@@ -1,0 +1,13 @@
+bin/
+obj/
+out/
+dist/
+publish/
+.vs/
+.vscode/
+*.user
+*.suo
+*.log
+*.tmp
+TestResults/
+coverage/

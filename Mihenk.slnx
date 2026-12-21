@@ -1,0 +1,25 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Mihenk.App/Mihenk.App.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/">
+    <Project Path="src/Modules/BatteryScope.Core/BatteryScope.Core.csproj" />
+    <Project Path="src/Modules/DiskLens.Core/DiskLens.Core.csproj" />
+    <Project Path="src/Modules/FilePilot.Core/FilePilot.Core.csproj" />
+    <Project Path="src/Modules/HelpdeskKit.Core/HelpdeskKit.Core.csproj" />
+    <Project Path="src/Modules/InternetEvidence.Core/InternetEvidence.Core.csproj" />
+    <Project Path="src/Modules/LogLens.Core/LogLens.Core.csproj" />
+    <Project Path="src/Modules/NetCheck.Core/NetCheck.Core.csproj" />
+    <Project Path="src/Modules/WinDoctor.Core/WinDoctor.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BatteryScope.Core.Tests/BatteryScope.Core.Tests.csproj" />
+    <Project Path="tests/DiskLens.Core.Tests/DiskLens.Core.Tests.csproj" />
+    <Project Path="tests/FilePilot.Core.Tests/FilePilot.Core.Tests.csproj" />
+    <Project Path="tests/HelpdeskKit.Core.Tests/HelpdeskKit.Core.Tests.csproj" />
+    <Project Path="tests/InternetEvidence.Core.Tests/InternetEvidence.Core.Tests.csproj" />
+    <Project Path="tests/LogLens.Core.Tests/LogLens.Core.Tests.csproj" />
+    <Project Path="tests/NetCheck.Core.Tests/NetCheck.Core.Tests.csproj" />
+    <Project Path="tests/WinDoctor.Core.Tests/WinDoctor.Core.Tests.csproj" />
+  </Folder>
+</Solution>
