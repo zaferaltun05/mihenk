@@ -10,6 +10,7 @@
 - Undo in the organizer removes the folders it made when they are empty.
 - Clearing the DNS cache is in one place, under Repair.
 - Crash log in the data folder, opened from Settings, never sent anywhere.
+- The support bundle no longer includes a proxy user name or password.
 - A copy of the program in another folder no longer removes the start-with-Windows entry of the first one.
 
 ## [0.1.0] - 2026-12-21

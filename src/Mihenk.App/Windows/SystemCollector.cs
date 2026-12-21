@@ -52,7 +52,7 @@ public static class SystemCollector
         if (HttpClient.DefaultProxy is not null && !HttpClient.DefaultProxy.IsBypassed(probe))
         {
             var pUri = HttpClient.DefaultProxy.GetProxy(probe);
-            if (pUri is not null && pUri != probe) proxyStr = pUri.ToString();
+            if (pUri is not null && pUri != probe) proxyStr = NetCheck.Core.Checks.ProxyCheck.DisplayAddress(pUri.ToString(), redact: false); // never the user name and password
         }
 
         return new SystemSnapshot
