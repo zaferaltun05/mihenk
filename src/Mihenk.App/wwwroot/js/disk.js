@@ -1,10 +1,11 @@
 import { L, btn, bytes, call, cmd, confirm, day, el, facts, fail, foot, icon, line, num, on, pct, pri, save, split, state, toast } from './core.js';
 
-export const views = () => [['map', L('Harita', 'Map')], ['large', L('Büyük dosyalar', 'Large files')], ['copies', L('Kopyalar', 'Copies')], ['types', L('Türler', 'Types')]];
+export const views = () => [['map', L('Harita', 'Map')], ['large', L('Büyük dosyalar', 'Large files')], ['copies', L('Kopyalar', 'Copies')], ['types', L('Türler', 'Types')], ['programs', L('Programlar', 'Programs')]];
 let report = null, copies = false, scanning = null, choosing = false, picked = null;
 const reveal = path => call('disk.reveal', { path });
 
 export async function mount(root, view, tools) {
+  if (view === 'programs') return programs(root, tools);
   state.drives = await call('disk.drives');
   if (!root.isConnected) return;
   if (scanning) { tools([]); return void root.replaceChildren(scanning); }
@@ -126,6 +127,30 @@ function dupes(root) {
         ...g.paths.map(p => { const bin = btn(L('Çöpe taşı', 'Move to bin'), async () => { if (!await recycle(p)) return; g.paths = g.paths.filter(x => x !== p); g.reclaimableBytes = g.fileSizeBytes * (g.paths.length - 1); list.set(report.duplicateGroups, list.index); }, '.sm'), only = g.paths.length < 2 || system(p); return el('div', el('p.q.sel', p), el('div.line', btn(L('Göster', 'Show'), () => reveal(p), '.sm'), only ? '' : bin)); })],
   });
   root.replaceChildren(list.el);
+}
+
+let search = '';
+async function programs(root, tools) {
+  let all = await call('disk.programs');
+  if (!root.isConnected) return;
+  const q = el('input', { type: 'text', value: search, placeholder: L('Program ara', 'Search programs'), 'aria-label': L('Program ara', 'Search programs'), spellcheck: false, oninput: () => { search = q.value; show(0); } }), size = p => p.sizeBytes == null ? L('bilinmiyor', 'unknown') : bytes(p.sizeBytes);
+  const list = split({
+    label: L('Yüklü programlar', 'Installed programs'), cls: '.files', above: el('div.bar', q), empty: L('Aramana uyan program yok.', 'No programs match.'),
+    row: p => [el('span.num' + (p.sizeBytes == null ? '.q' : ''), size(p)), el('span', p.name), el('span.q', p.publisher ?? '')],
+    detail: p => [...(p ? [el('h1', p.name), facts([[L('Boyut', 'Size'), size(p)], p.version && [L('Sürüm', 'Version'), p.version], p.publisher && [L('Yayımcı', 'Publisher'), p.publisher], p.installedOn && [L('Yüklenme', 'Installed'), `${day(p.installedOn)} ${p.installedOn.slice(0, 4)}`]]), p.command ? el('code', p.command) : el('p.q', L('Bu program kendi kaldırıcısını sunmuyor.', 'This program offers no uninstaller.'))] : []),
+      el('p.q', L('Boyutlar programların kendi bildirdiğidir. Microsoft Store uygulamaları burada listelenmez, onlar Windows Ayarları\'nda.', 'Sizes are what the programs report. Microsoft Store apps are not listed here, they are in Windows Settings.')),
+      foot(p?.command && pri(L('Kaldır', 'Uninstall'), () => remove(p)), btn(L('Windows uygulama listesini aç', 'Open the Windows app list'), () => call('health.open', { page: 'apps' })))],
+  });
+  const show = index => { const s = search.toLocaleLowerCase(); list.set(all.filter(p => `${p.name} ${p.publisher ?? ''}`.toLocaleLowerCase().includes(s)), index); };
+  async function remove(p) {
+    if (!await confirm({ title: L(`${p.name} kaldırılsın mı?`, `Uninstall ${p.name}?`), text: L('Programın kendi kaldırıcısı açılır, adımları orada sürdürürsün. Mihenk hiçbir şey silmez.', 'The program\'s own uninstaller opens and you continue there. Mihenk deletes nothing itself.'), command: p.command, action: L('Kaldırıcıyı aç', 'Open uninstaller') })) return;
+    const r = await call('disk.uninstall', { id: p.id });
+    toast(r.refused ? L('İzin verilmedi, kaldırıcı açılmadı.', 'Permission was refused. The uninstaller did not open.') : L('Kaldırıcı açıldı. Bitince liste kendiliğinden yenilenir.', 'The uninstaller is open. The list refreshes when it is done.'));
+  }
+  tools([cmd('\uE72C', L('Yenile', 'Refresh'), async () => { all = await call('disk.programs'); show(list.index); })]);
+  root.replaceChildren(list.el);
+  show(0);
+  return on('disk.programs', now => { all = now; show(list.index); });
 }
 
 function types(root) {

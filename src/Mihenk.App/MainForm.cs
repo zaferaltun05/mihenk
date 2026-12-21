@@ -150,6 +150,7 @@ internal sealed class MainForm : Form, IHostServices
         cw.Settings.IsGeneralAutofillEnabled = false;
         cw.Settings.IsPasswordAutosaveEnabled = false;
         cw.SetVirtualHostNameToFolderMapping(AppHost, Path.Combine(AppContext.BaseDirectory, "wwwroot"), CoreWebView2HostResourceAccessKind.Deny);
+        cw.ProcessFailed += (_, a) => CrashLog.Write("webview", $"{a.ProcessFailedKind}: {a.Reason}, exit {a.ExitCode}");
         cw.NewWindowRequested += (_, a) => a.Handled = true;
         cw.NavigationStarting += (_, a) =>
         {

@@ -80,6 +80,8 @@ public sealed class ExecutionJournal
     public required string RootFolder { get; init; }
     public BatchState State { get; set; } = BatchState.InProgress;
     public required List<ExecutedMove> Moves { get; init; }
+    /// <summary>Folders this batch made; undo removes them again when they are empty.</summary>
+    public List<string> CreatedFolders { get; init; } = [];
     public List<string> Errors { get; init; } = [];
     public bool Undone { get; set; }
 }

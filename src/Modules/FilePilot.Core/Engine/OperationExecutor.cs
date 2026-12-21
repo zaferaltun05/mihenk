@@ -47,7 +47,7 @@ public sealed class OperationExecutor
             try
             {
                 string? destDir = Path.GetDirectoryName(item.DestinationPath);
-                if (!string.IsNullOrEmpty(destDir)) Directory.CreateDirectory(destDir);
+                if (!string.IsNullOrEmpty(destDir)) CreateFolder(destDir, journal);
 
                 if (File.Exists(item.DestinationPath))
                 {
@@ -150,6 +150,13 @@ public sealed class OperationExecutor
             }
         }
 
+        // Deepest first; only folders from the journal, and a folder that holds anything stays.
+        foreach (var folder in journal.CreatedFolders.OrderByDescending(f => f.Length))
+        {
+            try { if (Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+
         // NEVER mark as Undone if any move (Completed or ambiguous Pending) failed to revert!
         bool allReverted = failedReverts == 0 && journal.Moves.Where(m => m.Status != MoveStatus.Failed).All(m => m.Reverted);
         journal.Undone = allReverted;
@@ -175,6 +182,17 @@ public sealed class OperationExecutor
             .Where(j => j is not null)
             .Cast<ExecutionJournal>()
             .ToList();
+    }
+
+    /// <summary>Creates the folder and records every level that was not there before.</summary>
+    private void CreateFolder(string path, ExecutionJournal journal)
+    {
+        var missing = new List<string>();
+        for (var p = path; !string.IsNullOrEmpty(p) && !Directory.Exists(p); p = Path.GetDirectoryName(p)) missing.Add(p);
+        if (missing.Count == 0) return;
+        Directory.CreateDirectory(path);
+        journal.CreatedFolders.AddRange(missing);
+        SaveJournalAtomic(journal);
     }
 
     private void SaveJournalAtomic(ExecutionJournal journal)

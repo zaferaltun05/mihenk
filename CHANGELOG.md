@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0] - 2026-12-22
+- Startup manager: Run keys and Startup folders with publisher, state and a switch. It stores the state like Task Manager and never removes an entry. Only programs that are on count toward the finding.
+- Windows updates: failed installs that no later install settled are listed, with the reason when the app was open. The text says that new updates were not looked for.
+- Disk health comes from Windows Storage; when it cannot be read, the program says so.
+- Error entries are grouped by source and number with a plain explanation for known ones. The warning depends on kind and repetition, so harmless noise no longer raises it.
+- Installed programs by size under Disk; the button opens the program's own uninstaller after showing the command.
+- Restore point, SFC and DISM run without a console window and report progress and result inside the program. See docs/ELEVATION.md.
+- Undo in the organizer removes the folders it made when they are empty.
+- Clearing the DNS cache is in one place, under Repair.
+- Crash log in the data folder, opened from Settings, never sent anywhere.
+- A copy of the program in another folder no longer removes the start-with-Windows entry of the first one.
+
 ## [0.1.0] - 2026-12-21
 - First version: internet-evidence, netcheck, win-doctor, battery-scope, disk-lens, file-pilot, helpdesk-kit and log-lens combined in one program with its own window and interface.
 - Eight health checks in one list; the probes run side by side and system errors are counted by the event log service.

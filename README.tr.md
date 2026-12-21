@@ -12,9 +12,9 @@ Adı, altının gerçek olup olmadığını gösteren mihenk taşından gelir.
 
 | Bölüm | İçinde ne var |
 |---|---|
-| Kontroller | Disk alanı, geçici dosyalar, güncellemeler, sürücüler, başlangıç programları, hizmetler, hata kayıtları ve pil tek listede, her biri için ne yapılacağıyla; beş onarım |
+| Kontroller | Disk alanı ve sağlığı, geçici dosyalar, yüklenemeyen güncellemeler, sürücüler, başlangıç programları, hizmetler, hatalar ve pil tek listede, her biri için ne yapılacağıyla; başlangıç yönetimi; açıklamalı hatalar; ilerlemesi ve sonucu görünen beş onarım |
 | İnternet | Sürekli ölçüm, kesinti geçmişi, sağlayıcına gösterebileceğin PDF rapor, adım adım ağ testi |
-| Disk | Neyin yer kapladığını gösteren harita, büyük dosyalar, aynı dosyanın kopyaları, dosya türleri |
+| Disk | Neyin yer kapladığını gösteren harita, büyük dosyalar, aynı dosyanın kopyaları, dosya türleri, boyuta göre yüklü programlar |
 | Dosya düzenleyici | Dosyaları klasörlere ayırma ya da yeniden adlandırma; önizlemeli ve geri alınabilir |
 | Destek | Kişisel bilgileri gizlenmiş destek paketi; Windows kayıtları ve çok büyük günlük dosyaları için okuyucu |
 
@@ -29,6 +29,9 @@ Türkçe ve İngilizce, açık ve koyu görünüm.
 - Kontroller yalnızca okur. Onarımlar sen onaylayınca başlar, çalışacak komut ya da işlem önce gösterilir.
 - Dosyalar yalnızca Geri Dönüşüm Kutusu'na silinir. Tek istisna geçici dosya temizliğidir: TEMP klasöründeki 24 saatten eski dosyaları kalıcı olarak siler.
 - Düzenleyici, dosyalara dokunmadan önce her değişikliği gösterir ve sonradan geri alabilir.
+- Program kaldırma, programın kendi kaldırıcısını açar. Mihenk program dosyası ya da kayıt defteri girdisi silmez.
+- Mihenk yönetici yetkisi olmadan çalışır. Windows her işlem için ayrı izin ister, bkz. [docs/ELEVATION.md](docs/ELEVATION.md).
+- Kayıt defteri temizleyici, RAM hızlandırıcı ve sürücü güncelleyici bilerek yok.
 - Hesap ve kullanım takibi yok. Veriler `%LOCALAPPDATA%\Mihenk` içinde kalır. İnternet bölümü Ayarlar'daki hedeflere (başlangıçta Cloudflare, Google, Quad9 ve kendi DNS'in), ağ testi ise yazdığın siteye bağlanır.
 
 ## Çalıştırma

@@ -1,9 +1,9 @@
-import { L, btn, bytes, call, confirm, el, fail, num, state, sw, toast } from './core.js';
+import { L, btn, bytes, call, confirm, dateTime, el, fail, num, state, sw, toast } from './core.js';
 
 export const views = () => [];
 export async function mount(root, _view, tools) {
   tools([]);
-  const [info, usage] = await Promise.all([call('app.getInfo'), call('history.getUsage')]), s = state.settings;
+  const [info, usage, crash] = await Promise.all([call('app.getInfo'), call('history.getUsage'), call('log.crash')]), s = state.settings;
   const store = async patch => { try { state.settings = await call('settings.update', { patch }); } catch (e) { fail(e); } };
   const row = (t, control) => el('label.set', el('span', t), control);
   const pick = (key, t, opts) => row(t, el('select', { style: 'width:170px', onchange: e => store({ [key]: e.target.value }) }, opts.map(([v, n]) => el('option', { value: v, selected: s[key] === v }, n))));
@@ -21,5 +21,6 @@ export async function mount(root, _view, tools) {
       if (!await confirm({ title: L('Ölçüm geçmişi silinsin mi?', 'Delete the measurement history?'), text: L('Bütün ölçümler ve kesinti kayıtları silinir. Bu geri alınamaz.', 'All measurements and outage records are deleted. This cannot be undone.'), action: L('Sil', 'Delete') })) return;
       await call('history.delete', { before: null }); toast(L('Geçmiş silindi.', 'History deleted.')); await mount(root, _view, tools);
     }))),
+    el('div.set', el('span', L('Çökme kaydı', 'Crash log')), crash.last ? el('span.line', el('span.q.num', dateTime(crash.last)), btn(L('Kaydı aç', 'Open log'), () => call('log.crashOpen'))) : el('span.q', L('Kayıt yok. Olursa yalnız bu bilgisayarda tutulur.', 'Empty. If something is recorded, it stays on this computer.'))),
     el('div.set', el('span', L('Sürüm', 'Version')), el('span.q.num', info.version))));
 }

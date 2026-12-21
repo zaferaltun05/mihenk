@@ -54,6 +54,9 @@ main{min-width:0;min-height:0;overflow:hidden}
 .logs .li{grid-template-columns:18px 118px minmax(0,1fr);gap:8px;height:30px}
 .plan .li{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:16px;height:32px}
 .types .li{grid-template-columns:minmax(80px,150px) 78px minmax(0,420px);gap:12px;height:34px}
+.sup .li{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 46px 36px;gap:12px}
+.errs .li{grid-template-columns:32px minmax(0,1fr) 64px 112px;gap:0 8px}
+.prog{height:4px;border-radius:2px;background:var(--line);overflow:hidden}.prog i{display:block;height:100%;width:0;background:var(--brass)}
 .types i{display:block;height:8px;background:var(--trace);opacity:.55;min-width:2px}
 .pane{background:var(--pane);border-left:1px solid var(--line);display:flex;flex-direction:column;min-width:0;min-height:0;overflow:auto}
 .insp{padding:20px 22px 0;gap:14px}

@@ -25,6 +25,8 @@ internal static class Program
         Trace.Listeners.Add(new TextWriterTraceListener(Path.Combine(paths.LogDir, "app.log")) { TraceOutputOptions = TraceOptions.DateTime });
         Trace.AutoFlush = true;
 
+        CrashLog.Start(paths.LogDir);
+
         // One instance per data folder; a second launch brings the running window to the front.
         var id = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(paths.DataDir.ToLowerInvariant())))[..16];
         using var mutex = new Mutex(true, $"Local\\Mihenk-{id}", out var first);

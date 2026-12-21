@@ -15,14 +15,18 @@ public static class WindowsScanner
         // The probes are independent and mostly wait on disk or WMI, so they run side by side.
         var diskTask = Task.Run(CollectDisks);
         var tempTask = Task.Run(() => HealthEvaluator.InspectTempDirectory(Path.GetTempPath(), TimeSpan.FromHours(24)));
-        var eventTask = Task.Run(CountRecentCriticalEvents);
+        var eventTask = Task.Run(CollectErrors);
+        var updateTask = Task.Run(CollectUpdateFailures);
+        var driveTask = Task.Run(CollectDrives);
+        var startupTask = Task.Run(CollectStartup);
         var driverTask = Task.Run(CollectDriverIssues);
         var serviceTask = Task.Run(CollectCoreServices);
-        var (startup, startState) = CollectStartup();
         var (pendingReboot, rebootState) = CheckPendingReboot();
-        Task.WaitAll(diskTask, tempTask, eventTask, driverTask, serviceTask);
+        Task.WaitAll(diskTask, tempTask, eventTask, driverTask, serviceTask, updateTask, driveTask, startupTask);
+        var (startup, startState) = startupTask.Result;
+        var (updates, updateState) = updateTask.Result;
         var (disks, temp) = (diskTask.Result, tempTask.Result);
-        var (critEvents, evState) = eventTask.Result;
+        var (events, evState) = eventTask.Result;
         var (drivers, drvState) = driverTask.Result;
         var (services, svcState) = serviceTask.Result;
 
@@ -34,7 +38,11 @@ public static class WindowsScanner
             TempFiles = temp,
             StartupItems = startup,
             PendingReboot = pendingReboot,
-            CriticalEvents72h = critEvents,
+            CriticalEvents72h = events.Sum(e => e.Count),
+            EventGroups = events,
+            UpdateFailures = updates,
+            UpdateLogProbeState = updateState,
+            Drives = driveTask.Result,
             DriverIssues = drivers,
             CoreServices = services,
             StartupProbeState = startState,
@@ -47,19 +55,6 @@ public static class WindowsScanner
 
     private static List<DiskObservation> CollectDisks()
     {
-        string? smartOverall = null;
-        try
-        {
-            using var s = new ManagementObjectSearcher("SELECT Status FROM Win32_DiskDrive");
-            foreach (ManagementObject o in s.Get())
-            {
-                string st = o["Status"]?.ToString() ?? "OK";
-                if (!st.Equals("OK", StringComparison.OrdinalIgnoreCase)) { smartOverall = st; break; }
-                smartOverall ??= st;
-            }
-        }
-        catch { }
-
         var list = new List<DiskObservation>();
         foreach (var d in DriveInfo.GetDrives())
         {
@@ -68,34 +63,40 @@ public static class WindowsScanner
                 d.Name, d.DriveFormat,
                 Math.Round(d.TotalSize / 1_073_741_824.0, 1),
                 Math.Round(d.AvailableFreeSpace / 1_073_741_824.0, 1),
-                smartOverall));
+                null));
         }
         return list;
     }
 
+    /// <summary>Windows Storage first; the older drive class only where that is missing. Empty means unreadable.</summary>
+    private static IReadOnlyList<PhysicalDrive> CollectDrives()
+    {
+        try
+        {
+            using var s = new ManagementObjectSearcher(@"root\Microsoft\Windows\Storage", "SELECT FriendlyName, HealthStatus FROM MSFT_PhysicalDisk");
+            var drives = s.Get().Cast<ManagementObject>().Select(o => new PhysicalDrive(o["FriendlyName"]?.ToString()?.Trim() ?? "?", Convert.ToInt32(o["HealthStatus"] ?? 5) switch
+            {
+                0 => DriveHealth.Healthy, 1 => DriveHealth.Warning, 2 => DriveHealth.Unhealthy, _ => DriveHealth.Unknown,
+            })).ToList();
+            if (drives.Count > 0) return drives;
+        }
+        catch (Exception e) when (e is ManagementException or UnauthorizedAccessException or COMException) { }
+        try
+        {
+            using var s = new ManagementObjectSearcher("SELECT Model, Status FROM Win32_DiskDrive");
+            return s.Get().Cast<ManagementObject>().Select(o => new PhysicalDrive(o["Model"]?.ToString()?.Trim() ?? "?", o["Status"]?.ToString() switch
+            {
+                "OK" => DriveHealth.Healthy, "Pred Fail" => DriveHealth.Warning, "Error" => DriveHealth.Unhealthy, _ => DriveHealth.Unknown,
+            })).ToList();
+        }
+        catch (Exception e) when (e is ManagementException or UnauthorizedAccessException or COMException) { return []; }
+    }
+
     private static (List<StartupEntry> Items, ProbeState State) CollectStartup()
     {
-        var list = new List<StartupEntry>();
-        bool anySuccess = false, anyDenied = false;
-        void ReadKey(RegistryKey root, string path, string scope)
-        {
-            try
-            {
-                using var k = root.OpenSubKey(path);
-                anySuccess = true;
-                if (k is null) return;
-                foreach (var name in k.GetValueNames())
-                {
-                    list.Add(new StartupEntry(name, scope, k.GetValue(name)?.ToString() ?? ""));
-                }
-            }
-            catch (System.Security.SecurityException) { anyDenied = true; }
-            catch (UnauthorizedAccessException) { anyDenied = true; }
-            catch { }
-        }
-        ReadKey(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Run", "HKCU");
-        ReadKey(Registry.LocalMachine, @"Software\Microsoft\Windows\CurrentVersion\Run", "HKLM");
-        return (list, anySuccess ? ProbeState.Available : (anyDenied ? ProbeState.PermissionDenied : ProbeState.Error));
+        try { return (StartupPrograms.Read().Select(i => new StartupEntry(i.Name, i.Place.ToString(), i.Command, i.Enabled)).ToList(), ProbeState.Available); }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException) { return ([], ProbeState.PermissionDenied); }
+        catch (IOException) { return ([], ProbeState.Error); }
     }
 
     private static (bool Pending, ProbeState State) CheckPendingReboot()
@@ -113,21 +114,54 @@ public static class WindowsScanner
         catch { return (false, ProbeState.Error); }
     }
 
-    private static (int Count, ProbeState State) CountRecentCriticalEvents()
+    /// <summary>Critical and error entries of the last 72 hours by source and number, newest message of each.</summary>
+    private static (IReadOnlyList<EventGroup> Groups, ProbeState State) CollectErrors() => ReadLog<IReadOnlyList<EventGroup>>(
+        "*[System[(Level=1 or Level=2) and TimeCreated[timediff(@SystemTime) <= 259200000]]]", [], records =>
+        {
+            var groups = new Dictionary<(string, int), (int Count, DateTimeOffset Last, string Message)>();
+            foreach (var e in records)
+            {
+                var key = (e.ProviderName ?? "?", e.Id);
+                groups[key] = groups.TryGetValue(key, out var g) ? g with { Count = g.Count + 1 } : (1, e.TimeCreated ?? DateTimeOffset.MinValue, Message(e));
+            }
+            return EventGroupsOf(groups);
+        });
+
+    private static IReadOnlyList<EventGroup> EventGroupsOf(Dictionary<(string Provider, int Id), (int Count, DateTimeOffset Last, string Message)> groups) =>
+        KnownEvents.Order(groups.Select(g => KnownEvents.Describe(g.Key.Provider, g.Key.Id, g.Value.Count, g.Value.Last, g.Value.Message)));
+
+    private static (IReadOnlyList<UpdateFailure> Failures, ProbeState State) CollectUpdateFailures() => ReadLog<IReadOnlyList<UpdateFailure>>(
+        "*[System[Provider[@Name='Microsoft-Windows-WindowsUpdateClient'] and (EventID=19 or EventID=20) and TimeCreated[timediff(@SystemTime) <= 1209600000]]]", [], records =>
+            UpdateHistory.Unresolved(records.Select(e =>
+            {
+                // 19: title, id, ... and 20: error code, title, id, ...
+                var ok = e.Id == 19;
+                var at = ok ? 0 : 1;
+                string Text(int i) => i < e.Properties.Count ? e.Properties[i].Value?.ToString() ?? "" : "";
+                var code = ok ? null : e.Properties.Count > 0 && e.Properties[0].Value is IConvertible v ? $"0x{unchecked((uint)Convert.ToInt64(v)):X8}" : null;
+                return new UpdateEvent(e.TimeCreated ?? DateTimeOffset.MinValue, ok, Text(at), Text(at + 1), code);
+            })));
+
+    private static (T Value, ProbeState State) ReadLog<T>(string query, T empty, Func<IEnumerable<EventRecord>, T> read)
     {
         try
         {
-            // The event log service filters: critical (1) and error (2) entries of the last 72 hours.
-            var query = new EventLogQuery("System", PathType.LogName,
-                "*[System[(Level=1 or Level=2) and TimeCreated[timediff(@SystemTime) <= 259200000]]]");
-            int count = 0;
-            using var reader = new EventLogReader(query);
-            while (reader.ReadEvent() is { } entry) { entry.Dispose(); count++; }
-            return (count, ProbeState.Available);
+            using var reader = new EventLogReader(new EventLogQuery("System", PathType.LogName, query) { ReverseDirection = true });
+            return (read(Records(reader)), ProbeState.Available);
         }
-        catch (System.Security.SecurityException) { return (0, ProbeState.PermissionDenied); }
-        catch (UnauthorizedAccessException) { return (0, ProbeState.PermissionDenied); }
-        catch { return (0, ProbeState.Error); }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException) { return (empty, ProbeState.PermissionDenied); }
+        catch (Exception e) when (e is EventLogException or IOException) { return (empty, ProbeState.Error); }
+
+        static IEnumerable<EventRecord> Records(EventLogReader reader)
+        {
+            while (reader.ReadEvent() is { } entry) using (entry) yield return entry;
+        }
+    }
+
+    private static string Message(EventRecord e)
+    {
+        try { return e.FormatDescription()?.Trim() ?? ""; }
+        catch (EventLogException) { return ""; }
     }
 
     private static (List<DriverIssue> Issues, ProbeState State) CollectDriverIssues()
@@ -190,33 +224,14 @@ public static class WindowsScanner
                 var res = HealthEvaluator.CleanOldTempFiles(Path.GetTempPath(), TimeSpan.FromHours(24));
                 return (true, $"Cleaned {res.DeletedFiles} files ({res.FreedBytes / 1_048_576.0:0.0} MB freed; {res.SkippedLockedFiles} in-use skipped).");
             case "flush-dns":
-                using (var p = Process.Start(new ProcessStartInfo("ipconfig.exe", "/flushdns") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true })!)
+                using (var p = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "ipconfig.exe"), "/flushdns") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true })!)
                 {
                     string outTxt = p.StandardOutput.ReadToEnd().Trim();
                     p.WaitForExit(8000);
                     return (p.ExitCode == 0, outTxt);
                 }
-            case "restore-point":
-                return RunElevated("powershell.exe", "-NoProfile -Command \"Checkpoint-Computer -Description 'Mihenk' -RestorePointType MODIFY_SETTINGS\"");
-            case "sfc-scan":
-                return RunElevated("cmd.exe", "/k sfc /scannow");
-            case "dism-health":
-                return RunElevated("cmd.exe", "/k DISM /Online /Cleanup-Image /RestoreHealth");
             default:
                 return (false, $"Unknown fix id: {fixId}");
-        }
-    }
-
-    private static (bool Ok, string Message) RunElevated(string exe, string args)
-    {
-        try
-        {
-            Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = true, Verb = "runas" });
-            return (true, $"Launched elevated process: {exe} {args}");
-        }
-        catch (Exception ex)
-        {
-            return (false, ex.Message);
         }
     }
 }

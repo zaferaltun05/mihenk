@@ -76,13 +76,13 @@ public static class SystemCollector
     {
         var (exe, args, admin) = actionId switch
         {
-            "flushdns" => ("ipconfig.exe", "/flushdns", false),
             "displaydns" => ("ipconfig.exe", "/all", false),
             "netstat" => ("netstat.exe", "-ano", false),
             "winsock" => ("netsh.exe", "winsock reset", true),
             _ => throw new InvalidOperationException($"Unknown action: {actionId}")
         };
 
+        exe = Path.Combine(Environment.SystemDirectory, exe); // never a file of the same name from elsewhere
         if (admin)
         {
             try

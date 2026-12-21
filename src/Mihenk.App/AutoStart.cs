@@ -23,6 +23,7 @@ internal static class AutoStart
     {
         using var key = Registry.CurrentUser.OpenSubKey(RunKey);
         var current = key?.GetValue(ValueName) as string;
-        if (enabled ? current != Command : current is not null) Set(enabled);
+        // Off here must not remove the entry of another copy of the program.
+        if (enabled ? current != Command : current == Command) Set(enabled);
     }
 }

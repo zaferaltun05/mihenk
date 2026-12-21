@@ -16,13 +16,16 @@ using HelpdeskKit.Core.Privacy;
 using InternetEvidence.Core.Settings;
 using LogLens.Core.Indexing;
 using Microsoft.VisualBasic.FileIO;
+using Microsoft.Win32;
 using Mihenk.App.Windows;
 using NetCheck.Core.Diagnostics;
 using NetCheck.Core.Models;
 using NetCheck.Core.Reports;
 using WinDoctor.Core.Analysis;
 using WinDoctor.Core.Models;
+using WinDoctor.Core.Repair;
 using WinDoctor.Core.Reports;
+using WinDoctor.Core.Windows;
 using LogLevel = LogLens.Core.Indexing.LogLevel;
 
 namespace Mihenk.App;
@@ -54,6 +57,8 @@ internal sealed class ModuleBridge
     private DryRunPlan? _plan;
     private SystemSnapshot? _system;
     private StreamingLogIndex? _log;
+    private IReadOnlyList<InstalledProgram> _programs = [];
+    private int _repairing;
     private string _actionLog = "";
 
     public ModuleBridge(MainForm form, AppPaths paths, Func<bool> isTurkish, Action<string> send)
@@ -98,7 +103,10 @@ internal sealed class ModuleBridge
         "dialog.log" => await PickLogAsync(),
 
         "health.scan" => ScanHealth(),
-        "health.fix" => RunFix(Str(p, "fixId") ?? ""),
+        "health.fix" => await RunFixAsync(Str(p, "fixId") ?? ""),
+        "health.startup" => StartupPrograms.Read(),
+        "health.startupSet" => StartupPrograms.Set(Str(p, "id") ?? "", Flag(p, "enabled")),
+        "health.open" => OpenSettings(Str(p, "page") ?? ""),
         "health.export" => await SaveAsync($"mihenk-saglik-{DateTime.Now:yyyyMMdd}.html", "HTML (*.html)|*.html",
             f => File.WriteAllText(f, DoctorReportExporter.ToHtml(HealthEvaluator.Evaluate(_health ??= WindowsScanner.ScanAll(), DoctorLang), DoctorLang), Encoding.UTF8)),
 
@@ -120,6 +128,9 @@ internal sealed class ModuleBridge
         "disk.export" => _disk is null ? new { saved = false } : await SaveAsync($"mihenk-disk-{DateTime.Now:yyyyMMdd}.csv", "CSV (*.csv)|*.csv",
             f => File.WriteAllText(f, DirectoryScanner.ToCsv(_disk), new UTF8Encoding(true))),
 
+        "disk.programs" => _programs = ReadPrograms(),
+        "disk.uninstall" => Uninstall(Str(p, "id") ?? ""),
+
         "files.preview" => _plan = RuleEngine.BuildPlan(Str(p, "folder") ?? "", p.GetProperty("rules").Deserialize<List<FileRule>>(Json) ?? [], Flag(p, "includeSubfolders")),
         "files.apply" => ApplyPlan(),
         "files.history" => _files.ListJournals(),
@@ -130,6 +141,8 @@ internal sealed class ModuleBridge
         "kit.action" => RunAction(p),
         "kit.export" => await ExportBundleAsync(p),
 
+        "log.crash" => CrashLog.Info(),
+        "log.crashOpen" => CrashLog.Open(),
         "log.open" => OpenLog(Str(p, "path") ?? ""),
         "log.page" => new { lines = _log is null ? [] : _log.ReadPage(Math.Max(1, p.GetProperty("startLine").GetInt64()), 200, Str(p, "query"), Flag(p, "regex"), Level(p)) },
         "log.windows" => WindowsEvents(Str(p, "channel") == "Application" ? "Application" : "System"),
@@ -177,12 +190,19 @@ internal sealed class ModuleBridge
         {
             report = HealthEvaluator.Evaluate(o, DoctorLang),
             // Startup commands stay out: they can hold paths and arguments nobody needs to see here.
-            observed = new { o.Disks, o.TempFiles, startup = o.StartupItems.Select(s => s.Name).ToList(), o.CriticalEvents72h, o.DriverIssues, o.CoreServices },
+            observed = new { o.Disks, o.TempFiles, startup = o.StartupItems.Where(s => s.Enabled).Select(s => s.Name).ToList(), startupOff = o.StartupItems.Count(s => !s.Enabled),
+                o.Drives, o.PendingReboot, o.UpdateFailures, o.EventGroups, o.CriticalEvents72h, o.DriverIssues, o.CoreServices },
         };
     }
 
-    private static object RunFix(string fixId)
+    private async Task<object> RunFixAsync(string fixId)
     {
+        if (RepairOperation.All.FirstOrDefault(o => o.Id == fixId) is { } repair)
+        {
+            if (Interlocked.Exchange(ref _repairing, 1) == 1) throw new InvalidOperationException(_isTurkish() ? "Başka bir onarım sürüyor." : "Another repair is running.");
+            try { return await RepairRunner.RunAsync(repair, percent => Emit("health.repair", new { id = fixId, percent })); }
+            finally { Volatile.Write(ref _repairing, 0); }
+        }
         if (fixId == "clean-temp")
         {
             var r = HealthEvaluator.CleanOldTempFiles(Path.GetTempPath(), TimeSpan.FromHours(24));
@@ -190,6 +210,20 @@ internal sealed class ModuleBridge
         }
         var (ok, message) = WindowsScanner.ExecuteConfirmedFix(fixId);
         return new { ok, message };
+    }
+
+    /// <summary>Only these pages of Windows can be opened from the interface.</summary>
+    private static object OpenSettings(string page)
+    {
+        var uri = page switch
+        {
+            "update" => "ms-settings:windowsupdate",
+            "store" => "ms-windows-store://downloadsandupdates",
+            "apps" => "ms-settings:appsfeatures",
+            _ => throw new ArgumentException(page),
+        };
+        Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
+        return new { };
     }
 
     private object ReadBattery()
@@ -253,6 +287,42 @@ internal sealed class ModuleBridge
         if (!File.Exists(path)) throw new FileNotFoundException(path);
         FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
         return new { };
+    }
+
+    // ---- installed programs --------------------------------------------------------------------
+
+    private static IReadOnlyList<InstalledProgram> ReadPrograms()
+    {
+        using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+        return InstalledPrograms.Read(Registry.CurrentUser, machine, Environment.SystemDirectory);
+    }
+
+    /// <summary>Starts the program's own uninstaller with the command that was shown; Mihenk removes nothing itself.</summary>
+    private object Uninstall(string id)
+    {
+        var program = _programs.FirstOrDefault(x => x.Id == id) ?? throw new InvalidOperationException("The program is not in the list.");
+        if (program.Command is null) throw new InvalidOperationException("The program has no uninstaller.");
+        var (file, arguments) = CommandLine.Split(program.Command);
+        try
+        {
+            using var p = Process.Start(new ProcessStartInfo(file, arguments) { UseShellExecute = true, WorkingDirectory = Path.IsPathRooted(file) ? Path.GetDirectoryName(file) : Environment.SystemDirectory });
+        }
+        catch (System.ComponentModel.Win32Exception e) when (e.NativeErrorCode == 1223) { return new { refused = true }; }
+        _ = Task.Run(() => WatchRemovalAsync(id));
+        return new { refused = false };
+    }
+
+    /// <summary>Uninstallers often hand over to a second process, so the registry entry tells when it is done.</summary>
+    private async Task WatchRemovalAsync(string id)
+    {
+        for (var end = DateTime.UtcNow.AddMinutes(20); DateTime.UtcNow < end;)
+        {
+            await Task.Delay(2000).ConfigureAwait(false);
+            var now = ReadPrograms();
+            if (now.Any(x => x.Id == id)) continue;
+            Emit("disk.programs", _programs = now);
+            return;
+        }
     }
 
     // ---- file organizer ------------------------------------------------------------------------

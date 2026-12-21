@@ -273,4 +273,27 @@ public sealed class FilePilotTests
             if (Directory.Exists(journalDir)) Directory.Delete(journalDir, true);
         }
     }
+
+    [Fact]
+    public void OperationExecutor_UndoRemovesOnlyTheEmptyFoldersItMade()
+    {
+        var work = Directory.CreateTempSubdirectory("fp-folders-").FullName;
+        var journal = Directory.CreateTempSubdirectory("fp-foldersj-").FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(work, "Ready"));
+            foreach (var f in new[] { "a.txt", "b.txt", "c.txt" }) File.WriteAllText(Path.Combine(work, f), f);
+            PlannedOperation Item(string from, string to) => new() { SourcePath = Path.Combine(work, from), SourceName = from, DestinationPath = Path.Combine(work, to), DestinationRelative = to, Status = PlanItemStatus.Ready };
+            var exec = new OperationExecutor(journal);
+            var done = exec.Execute(new DryRunPlan { RootFolder = work, Items = [Item("a.txt", @"2026\12\a.txt"), Item("b.txt", @"Ready\b.txt"), Item("c.txt", @"Kept\c.txt")] });
+            Assert.Equal(3, done.CreatedFolders.Count);
+            File.WriteAllText(Path.Combine(work, "Kept", "mine.txt"), "put here later");
+
+            Assert.True(exec.Undo(done.BatchId).Undone);
+            Assert.False(Directory.Exists(Path.Combine(work, "2026")));
+            Assert.True(Directory.Exists(Path.Combine(work, "Ready"))); // was there before
+            Assert.True(File.Exists(Path.Combine(work, "Kept", "mine.txt")));
+        }
+        finally { Directory.Delete(work, true); Directory.Delete(journal, true); }
+    }
 }

@@ -1,3 +1,5 @@
+using WinDoctor.Core.Analysis;
+
 namespace WinDoctor.Core.Models;
 
 public enum CheckSeverity { Healthy, Warning, Critical, Unknown }
@@ -5,8 +7,10 @@ public enum ProbeState { Available, Unavailable, PermissionDenied, Error }
 public enum DoctorLanguage { En, Tr }
 
 public sealed record DiskObservation(string Name, string Format, double TotalGb, double FreeGb, string? SmartStatus);
+public enum DriveHealth { Healthy, Warning, Unhealthy, Unknown }
+public sealed record PhysicalDrive(string Name, DriveHealth Health);
 public sealed record TempObservation(int FileCount, long TotalBytes, int OldFileCount, long ReclaimableBytes);
-public sealed record StartupEntry(string Name, string Scope, string Command);
+public sealed record StartupEntry(string Name, string Scope, string Command, bool Enabled = true);
 public sealed record DriverIssue(string DeviceName, int ErrorCode, string ErrorMeaning);
 
 /// <param name="StartsOnDemand">Windows starts it when needed (manual, trigger or delayed start), so a stopped state is normal.</param>
@@ -29,6 +33,11 @@ public sealed record SystemObservations
     public required int CriticalEvents72h { get; init; }
     public required IReadOnlyList<DriverIssue> DriverIssues { get; init; }
     public required IReadOnlyList<ServiceObservation> CoreServices { get; init; }
+    /// <summary>Physical drives as Windows Storage reports them; empty when nothing could be read.</summary>
+    public IReadOnlyList<PhysicalDrive> Drives { get; init; } = [];
+    public IReadOnlyList<UpdateFailure> UpdateFailures { get; init; } = [];
+    public IReadOnlyList<EventGroup> EventGroups { get; init; } = [];
+    public ProbeState UpdateLogProbeState { get; init; } = ProbeState.Available;
     public ProbeState EventLogProbeState { get; init; } = ProbeState.Available;
     public ProbeState DriverProbeState { get; init; } = ProbeState.Available;
     public ProbeState ServiceProbeState { get; init; } = ProbeState.Available;

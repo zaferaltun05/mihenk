@@ -1,4 +1,5 @@
 using WinDoctor.Core.Models;
+using WinDoctor.Core.Repair;
 
 namespace WinDoctor.Core.Analysis;
 
@@ -19,19 +20,19 @@ public static class HealthEvaluator
             "No rollback needed; DNS cache rebuilds automatically.",
             "Geri alma gerekmez; DNS önbelleği otomatik olarak yeniden oluşur.", false),
         new("restore-point", "Create System Restore Point", "Sistem Geri Yükleme Noktası Oluştur",
-            "powershell.exe -NoProfile -Command \"Checkpoint-Computer -Description 'Mihenk' -RestorePointType MODIFY_SETTINGS\"",
+            RepairOperation.Find("restore-point").Command,
             "Creates a Windows System Restore snapshot before making system repairs.",
             "Sistem onarımlarından önce bir Windows Sistem Geri Yükleme noktası oluşturur.",
             "Manage or remove restore points in System Protection (SystemPropertiesProtection.exe).",
             "Geri yükleme noktalarını Sistem Koruması üzerinden yönetebilirsiniz.", true),
         new("sfc-scan", "Verify System Files (SFC)", "Sistem Dosyalarını Doğrula (SFC)",
-            "sfc /scannow",
+            RepairOperation.Find("sfc-scan").Command,
             "Scans protected Windows system files and repairs corrupted ones.",
             "Korumalı Windows sistem dosyalarını tarar ve bozuk olanları onarır.",
             "Repair log is written to C:\\Windows\\Logs\\CBS\\CBS.log.",
             "Onarım günlüğü C:\\Windows\\Logs\\CBS\\CBS.log dosyasına yazılır.", true),
         new("dism-health", "Repair Windows Image (DISM)", "Windows İmajını Onar (DISM)",
-            "DISM /Online /Cleanup-Image /RestoreHealth",
+            RepairOperation.Find("dism-health").Command,
             "Repairs the Windows component store used by SFC and Windows Update.",
             "SFC ve Windows Update tarafından kullanılan bileşen deposunu onarır.",
             "Log written to C:\\Windows\\Logs\\DISM\\dism.log.",
@@ -46,7 +47,9 @@ public static class HealthEvaluator
 
         // 1. Disk Space & SMART
         var worstDisk = obs.Disks.OrderBy(d => d.TotalGb > 0 ? d.FreeGb / d.TotalGb : 1.0).FirstOrDefault();
-        bool smartBad = obs.Disks.Any(d => d.SmartStatus is not null && !d.SmartStatus.Equals("OK", StringComparison.OrdinalIgnoreCase));
+        bool smartBad = obs.Drives.Any(d => d.Health is DriveHealth.Warning or DriveHealth.Unhealthy)
+            || obs.Disks.Any(d => d.SmartStatus is not null && !d.SmartStatus.Equals("OK", StringComparison.OrdinalIgnoreCase));
+        bool driveHealthRead = obs.Disks.Any(d => d.SmartStatus is not null) || obs.Drives.Count > 0 && obs.Drives.All(d => d.Health != DriveHealth.Unknown);
         if (worstDisk is null)
         {
             checks.Add(new("disk", tr ? "Disk Alanı ve SMART" : "Disk Space & SMART", CheckSeverity.Unknown, "—",
@@ -79,7 +82,9 @@ public static class HealthEvaluator
             {
                 checks.Add(new("disk", tr ? "Disk Alanı ve SMART" : "Disk Space & SMART", CheckSeverity.Healthy,
                     $"{worstDisk.FreeGb:0.0} GB ({freePct}%)",
-                    tr ? "Tüm sürücülerde yeterli boş alan mevcut ve SMART durumu sağlıklı." : "All drives have healthy free space and normal SMART status.",
+                    driveHealthRead
+                        ? (tr ? "Tüm sürücülerde yeterli boş alan var ve disk sağlığı normal." : "All drives have enough free space and report normal health.")
+                        : (tr ? "Tüm sürücülerde yeterli boş alan var. Disk sağlığı okunamadı." : "All drives have enough free space. Drive health could not be read."),
                     null, null));
             }
         }
@@ -118,11 +123,26 @@ public static class HealthEvaluator
                 tr ? "Güncellemeleri tamamlamak için uygun zamanda bilgisayarı yeniden başlatın." : "Restart Windows when convenient to complete pending updates.",
                 null));
         }
+        else if (obs.UpdateLogProbeState != ProbeState.Available)
+        {
+            checks.Add(MakeUnavailableCheck("update", tr ? "Windows Update / Yeniden Başlatma" : "Windows Update & Reboot State", obs.UpdateLogProbeState, tr));
+        }
+        else if (obs.UpdateFailures.Count > 0)
+        {
+            score -= 8;
+            var names = string.Join(", ", obs.UpdateFailures.Select(f => $"{f.Title} ({f.ErrorCode})"));
+            checks.Add(new("update", tr ? "Windows Update / Yeniden Başlatma" : "Windows Update & Reboot State", CheckSeverity.Warning,
+                tr ? $"{obs.UpdateFailures.Count} güncelleme yüklenemedi" : $"{obs.UpdateFailures.Count} could not be installed",
+                tr ? $"Yüklenemeyen ve sonradan da yüklenmeyen: {names}." : $"Failed and not installed since: {names}.",
+                tr ? "Windows Update ya da Microsoft Store üzerinden yeniden deneyin." : "Try again in Windows Update or Microsoft Store.",
+                null));
+        }
         else
         {
             checks.Add(new("update", tr ? "Windows Update / Yeniden Başlatma" : "Windows Update & Reboot State", CheckSeverity.Healthy,
-                tr ? "Bekleyen yok" : "No pending reboot",
-                tr ? "Bekleyen sistem yeniden başlatma bayrağı algılanmadı." : "No pending update reboot flags detected.",
+                tr ? "Sorun kaydı yok" : "No problem recorded",
+                tr ? "Bekleyen yeniden başlatma ya da son 14 günden kalan yükleme hatası yok. Yeni güncelleme olup olmadığına bakılmadı."
+                   : "No pending restart and no unresolved install failure from the last 14 days. Whether new updates exist was not checked.",
                 null, null));
         }
 
@@ -133,14 +153,14 @@ public static class HealthEvaluator
         }
         else
         {
-            int startCount = obs.StartupItems.Count;
+            int startCount = obs.StartupItems.Count(s => s.Enabled);
             if (startCount > 12)
             {
                 score -= 10;
                 checks.Add(new("startup", tr ? "Başlangıç Programları" : "Startup Programs", CheckSeverity.Warning,
                     tr ? $"{startCount} program" : $"{startCount} items",
                     tr ? $"Açılışta {startCount} başlangıç girdisi çalışıyor; açılış süresini yavaşlatabilir." : $"{startCount} startup entries detected; may slow down boot time.",
-                    tr ? "Görev Yöneticisi'nin \"Başlangıç uygulamaları\" bölümünden gereksizleri devre dışı bırakın." : "Disable non-essential items under Startup apps in Task Manager.",
+                    tr ? "Gereksizleri Mihenk'in Başlangıç bölümünden kapatın." : "Turn off the ones you do not need under Startup in Mihenk.",
                     null));
             }
             else
@@ -181,22 +201,24 @@ public static class HealthEvaluator
         {
             checks.Add(MakeUnavailableCheck("eventlog", tr ? "Son 3 günün sistem hataları" : "System errors, last 3 days", obs.EventLogProbeState, tr));
         }
-        else if (obs.CriticalEvents72h > 10)
-        {
-            score -= 15;
-            checks.Add(new("eventlog", tr ? "Son 3 günün sistem hataları" : "System errors, last 3 days", CheckSeverity.Warning,
-                tr ? $"{obs.CriticalEvents72h} kayıt" : $"{obs.CriticalEvents72h} events",
-                tr ? $"Son 72 saatte {obs.CriticalEvents72h} kritik/hata kaydı gözlendi." : $"{obs.CriticalEvents72h} critical/error events recorded in the last 72 hours.",
-                tr ? "Olay Görüntüleyicisi (eventvwr.msc) içinde tekrarlayan kaynakları inceleyin veya SFC taraması çalıştırın."
-                   : "Inspect recurring sources in Event Viewer (eventvwr.msc) or run an SFC scan.",
-                "sfc-scan"));
-        }
         else
         {
-            checks.Add(new("eventlog", tr ? "Son 3 günün sistem hataları" : "System errors, last 3 days", CheckSeverity.Healthy,
-                tr ? $"{obs.CriticalEvents72h} kayıt" : $"{obs.CriticalEvents72h} events",
-                tr ? $"Son 72 saatte kritik hata düzeyi düşük ({obs.CriticalEvents72h})." : $"Low critical error count in the last 72 hours ({obs.CriticalEvents72h}).",
-                null, null));
+            // The number of entries says little: one harmless component can write dozens. Kind and repetition decide.
+            var attention = obs.EventGroups.Where(g => g.NeedsAttention).ToList();
+            var metric = tr ? $"{obs.CriticalEvents72h} kayıt, {obs.EventGroups.Count} çeşit" : $"{obs.CriticalEvents72h} entries, {obs.EventGroups.Count} kinds";
+            if (attention.Count > 0)
+            {
+                score -= 15;
+                var names = string.Join(", ", attention.Select(g => $"{g.Provider} {g.EventId} ({g.Count})"));
+                checks.Add(new("eventlog", tr ? "Son 3 günün sistem hataları" : "System errors, last 3 days", CheckSeverity.Warning, metric,
+                    tr ? $"Önemli ya da tekrar eden hatalar: {names}." : $"Serious or repeating errors: {names}.",
+                    tr ? "Ayrıntılar Mihenk'in Hatalar bölümünde." : "Details are under Errors in Mihenk.", null));
+            }
+            else
+            {
+                checks.Add(new("eventlog", tr ? "Son 3 günün sistem hataları" : "System errors, last 3 days", CheckSeverity.Healthy, metric,
+                    tr ? "Önemli ya da sık tekrar eden bir hata yok." : "No serious or frequently repeating error.", null, null));
+            }
         }
 
         // 7. Core Services

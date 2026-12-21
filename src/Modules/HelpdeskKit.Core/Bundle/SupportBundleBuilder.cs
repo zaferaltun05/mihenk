@@ -21,9 +21,6 @@ public static class SupportBundleBuilder
 
     public static IReadOnlyList<QuickActionInfo> QuickActions { get; } =
     [
-        new("flushdns", "Flush DNS Cache", "DNS Önbelleğini Temizle", "ipconfig /flushdns",
-            "Clears stale DNS resolver entries without interrupting active connections.",
-            "Etkin bağlantıları kesmeden eski DNS çözümleyici kayıtlarını temizler.", false),
         new("displaydns", "Inspect Network Config", "Ağ Yapılandırmasını Oku", "ipconfig /all",
             "Captures full IP, gateway, DHCP, and DNS adapter configuration (read-only).",
             "Tam IP, ağ geçidi, DHCP ve DNS bağdaştırıcı yapılandırmasını okur (salt okunur).", false),
