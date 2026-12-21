@@ -78,7 +78,7 @@ public static class RuleEngine
                         ext = cleanExt.StartsWith('.') ? cleanExt : "." + cleanExt;
                         break;
                     case RuleType.OrganizeByCategory:
-                        subFolder = Path.Combine(subFolder, ClassifyExtension(ext));
+                        subFolder = Path.Combine(subFolder, ClassifyExtension(ext, rule.Param1 == "tr"));
                         break;
                     case RuleType.OrganizeByDate:
                         var dt = GetFileDate();
@@ -143,6 +143,18 @@ public static class RuleEngine
 
         return new DryRunPlan { RootFolder = rootFolder, Items = items };
     }
+
+    /// <summary>Folder for a file type; Turkish folder names on request.</summary>
+    public static string ClassifyExtension(string ext, bool turkish) => ClassifyExtension(ext) is var name && !turkish ? name : name switch
+    {
+        "Images" => "Görseller",
+        "Documents" => "Belgeler",
+        "Audio" => "Ses",
+        "Video" => "Videolar",
+        "Archives" => "Arşivler",
+        "Code" => "Kod",
+        _ => "Diğer"
+    };
 
     public static string ClassifyExtension(string ext) => ext.ToLowerInvariant() switch
     {

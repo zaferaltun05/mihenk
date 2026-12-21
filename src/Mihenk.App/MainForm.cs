@@ -39,10 +39,10 @@ internal sealed class MainForm : Form, IHostServices
         Text = "Mihenk";
         try { Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!); } catch (ArgumentException) { }
         // Sizes are in device pixels under PerMonitorV2: scale the logical size for the current DPI.
-        MinimumSize = LogicalToDeviceUnits(new Size(940, 620));
-        Size = LogicalToDeviceUnits(new Size(1220, 840));
+        MinimumSize = LogicalToDeviceUnits(new Size(760, 520));
+        Size = LogicalToDeviceUnits(new Size(1120, 720));
         StartPosition = FormStartPosition.CenterScreen;
-        BackColor = Color.FromArgb(0xE6, 0xEA, 0xE8);
+        ApplyFrameTheme(core.Settings.Theme.ToString().ToLowerInvariant() switch { "dark" => true, "light" => false, _ => SystemUsesDark() });
 
         _bridge = new BridgeDispatcher(core, this, Post);
         _modules = new ModuleBridge(this, paths, () => _bridge.ResolvedLanguage == "tr", Post);
@@ -144,6 +144,7 @@ internal sealed class MainForm : Form, IHostServices
         cw.Settings.AreDefaultContextMenusEnabled = false;
         cw.Settings.IsStatusBarEnabled = false;
         cw.Settings.IsZoomControlEnabled = false;
+        cw.Settings.IsNonClientRegionSupportEnabled = true; // app-region: drag in the page title bar
         cw.Settings.AreBrowserAcceleratorKeysEnabled = false;
         cw.Settings.IsGeneralAutofillEnabled = false;
         cw.Settings.IsPasswordAutosaveEnabled = false;
@@ -156,9 +157,85 @@ internal sealed class MainForm : Form, IHostServices
         cw.WebMessageReceived += (_, a) =>
         {
             var json = a.WebMessageAsJson;
+            if (TryWindowCommand(json)) return;
             _ = Task.Run(async () => { if (!await _modules.TryHandleAsync(json)) await _bridge.HandleAsync(json); });
         };
         cw.Navigate($"https://{AppHost}/index.html" + (view is null ? "" : $"#/{Uri.EscapeDataString(view)}"));
+    }
+
+    // ---- window frame --------------------------------------------------------------------------
+    // The page draws the title bar. The native side borders stay, so resizing, snapping and the shadow
+    // are still handled by Windows.
+
+    private bool TryWindowCommand(string json)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != System.Text.Json.JsonValueKind.Object || !doc.RootElement.TryGetProperty("window", out var command)) return false;
+        switch (command.GetString())
+        {
+            case "minimize": WindowState = FormWindowState.Minimized; break;
+            case "maximize": WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized; break;
+            case "close": BeginInvoke(Close); break;
+            case "resizeTop":
+                NativeMethods.ReleaseCapture();
+                NativeMethods.PostMessage(Handle, 0xA1 /* WM_NCLBUTTONDOWN */, 12 /* HTTOP */, 0);
+                break;
+            case "dark": ApplyFrameTheme(true); break;
+            case "light": ApplyFrameTheme(false); break;
+            case "state": PostWindowState(); break;
+        }
+        return true;
+    }
+
+    private void PostWindowState() => _bridge.Emit("window.state", new { maximized = WindowState == FormWindowState.Maximized });
+
+    private void ApplyFrameTheme(bool dark)
+    {
+        BackColor = dark ? Color.FromArgb(0x22, 0x22, 0x26) : Color.FromArgb(0xF7, 0xF7, 0xF8);
+        if (_web is not null) _web.DefaultBackgroundColor = BackColor;
+        _dark = dark;
+        if (IsHandleCreated) SetDarkFrame();
+    }
+
+    private bool _dark;
+    private void SetDarkFrame()
+    {
+        var value = _dark ? 1 : 0;
+        _ = NativeMethods.DwmSetWindowAttribute(Handle, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, ref value, sizeof(int));
+    }
+
+    private static bool SystemUsesDark() =>
+        Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0;
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        SetDarkFrame();
+    }
+
+    private FormWindowState _lastState;
+    protected override void OnSizeChanged(EventArgs e)
+    {
+        base.OnSizeChanged(e);
+        if (_lastState == WindowState || _bridge is null) return;
+        _lastState = WindowState;
+        PostWindowState();
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == 0x83 /* WM_NCCALCSIZE */ && m.WParam != 0)
+        {
+            var top = System.Runtime.InteropServices.Marshal.ReadInt32(m.LParam, 4);
+            base.WndProc(ref m);
+            // A maximized window reaches past the screen edge by its frame; keep the page inside.
+            var inset = NativeMethods.IsZoomed(Handle)
+                ? NativeMethods.GetSystemMetricsForDpi(33 /* SM_CYSIZEFRAME */, (uint)DeviceDpi) + NativeMethods.GetSystemMetricsForDpi(92 /* SM_CXPADDEDBORDER */, (uint)DeviceDpi)
+                : 1;
+            System.Runtime.InteropServices.Marshal.WriteInt32(m.LParam, 4, top + inset);
+            return;
+        }
+        base.WndProc(ref m);
     }
 
     private void Post(string json)
@@ -333,6 +410,20 @@ internal sealed class MainForm : Form, IHostServices
 
 internal static class NativeMethods
 {
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    internal static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    internal static extern int GetSystemMetricsForDpi(int index, uint dpi);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    internal static extern bool IsZoomed(IntPtr window);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    internal static extern bool ReleaseCapture();
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    internal static extern bool PostMessage(IntPtr window, int message, nint wParam, nint lParam);
+
     [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
     [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
     internal static extern bool SetProcessWorkingSetSize(IntPtr process, nint minimumWorkingSetSize, nint maximumWorkingSetSize);

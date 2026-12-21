@@ -22,6 +22,8 @@ public sealed class DiskLensTests
 
             Assert.Equal(3, report.TotalFiles);
             Assert.Equal(8192 * 2 + 12000, report.TotalBytes);
+            Assert.Equal(report.TotalBytes, report.Map.Sum(g => g.SizeBytes));
+            Assert.All(report.Map, g => Assert.Equal(g.SizeBytes, g.Children.Sum(c => c.SizeBytes)));
             Assert.Single(report.DuplicateGroups);
             Assert.Equal(8192, report.DuplicateGroups[0].ReclaimableBytes);
             Assert.Equal(2, report.DuplicateGroups[0].Paths.Count);

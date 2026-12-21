@@ -28,6 +28,7 @@ public static class DirectoryScanner
         var topLargestHeap = new PriorityQueue<FileEntrySummary, long>();
         var sizeBuckets = new ConcurrentDictionary<long, ConcurrentBag<string>>();
         var topChildren = new ConcurrentBag<TreeNodeSummary>();
+        var map = new ConcurrentBag<FolderGroup>();
 
         void RecordBounded(FileInfo fi, long len)
         {
@@ -82,50 +83,61 @@ public static class DirectoryScanner
             catch { Interlocked.Increment(ref denied); }
         }
 
-        // Parallel scan across top-level subdirectories
-        Parallel.ForEach(topDirs, new ParallelOptions { CancellationToken = ct, MaxDegreeOfParallelism = Math.Max(2, Environment.ProcessorCount) }, dir =>
-        {
-            long subBytes = 0;
-            int subFiles = 0, subDirs = 1;
-            var stack = new Stack<string>();
-            stack.Push(dir);
+        // All folders share one work list, so a single huge top-level folder still uses every core.
+        var tops = topDirs.Where(d => !IsLink(d)).Select(d => new Folder(d, 1)).ToList();
+        var work = new ConcurrentStack<(string Path, Folder Counted)>(tops.Select(t => (t.FullPath, t)));
+        int open = work.Count, workers = Math.Clamp(Environment.ProcessorCount, 2, 12);
 
-            while (stack.Count > 0)
+        void ScanFolder(string current, Folder counted)
+        {
+            long bytes = 0;
+            int files = 0;
+            try
+            {
+                // One pass: the enumeration already carries attributes, sizes and dates.
+                foreach (var entry in new DirectoryInfo(current).EnumerateFileSystemInfos())
+                {
+                    if (entry is not FileInfo fi)
+                    {
+                        if ((entry.Attributes & FileAttributes.ReparsePoint) != 0) continue; // avoid junction/symlink loops
+                        Interlocked.Increment(ref open);
+                        work.Push((entry.FullName, counted.Depth < MapDepth ? counted.Add(entry.FullName) : counted));
+                        continue;
+                    }
+                    try
+                    {
+                        long len = fi.Length;
+                        bytes += len;
+                        files++;
+                        RecordBounded(fi, len);
+                    }
+                    catch { Interlocked.Increment(ref denied); }
+                }
+            }
+            catch { Interlocked.Increment(ref denied); }
+            counted.Count(bytes, files);
+            Interlocked.Increment(ref totalDirs);
+            int filesNow = Interlocked.Add(ref totalFiles, files);
+            long bytesNow = Interlocked.Add(ref totalBytes, bytes);
+            onProgress?.Invoke(filesNow, bytesNow);
+        }
+
+        Parallel.For(0, workers, new ParallelOptions { CancellationToken = ct, MaxDegreeOfParallelism = workers }, _ =>
+        {
+            while (Volatile.Read(ref open) > 0)
             {
                 ct.ThrowIfCancellationRequested();
-                string current = stack.Pop();
-                try
-                {
-                    foreach (var sub in Directory.EnumerateDirectories(current))
-                    {
-                        var attr = File.GetAttributes(sub);
-                        if ((attr & FileAttributes.ReparsePoint) != 0) continue; // avoid junction/symlink loops
-                        subDirs++;
-                        stack.Push(sub);
-                    }
-                    foreach (var file in Directory.EnumerateFiles(current))
-                    {
-                        try
-                        {
-                            var fi = new FileInfo(file);
-                            long len = fi.Length;
-                            subBytes += len;
-                            subFiles++;
-                            RecordBounded(fi, len);
-                            if ((subFiles & 511) == 0) onProgress?.Invoke(Volatile.Read(ref totalFiles) + subFiles, Volatile.Read(ref totalBytes) + subBytes);
-                        }
-                        catch { Interlocked.Increment(ref denied); }
-                    }
-                }
-                catch { Interlocked.Increment(ref denied); }
+                if (!work.TryPop(out var next)) { Thread.Sleep(1); continue; }
+                try { ScanFolder(next.Path, next.Counted); }
+                finally { Interlocked.Decrement(ref open); }
             }
-
-            Interlocked.Add(ref totalBytes, subBytes);
-            Interlocked.Add(ref totalFiles, subFiles);
-            Interlocked.Add(ref totalDirs, subDirs);
-            onProgress?.Invoke(Volatile.Read(ref totalFiles), Volatile.Read(ref totalBytes));
-            topChildren.Add(new TreeNodeSummary(Path.GetFileName(dir), dir, subBytes, subFiles, true));
         });
+
+        foreach (var t in tops)
+        {
+            topChildren.Add(new TreeNodeSummary(Path.GetFileName(t.FullPath), t.FullPath, t.TotalBytes(), t.TotalFiles(), true));
+            if (t.TotalBytes() > 0) map.Add(t.ToGroup(rootPath));
+        }
 
         var largest = new List<FileEntrySummary>(topLargestHeap.Count);
         while (topLargestHeap.Count > 0) largest.Add(topLargestHeap.Dequeue());
@@ -151,10 +163,67 @@ public static class DirectoryScanner
             AccessDeniedCount = denied,
             DurationMs = Math.Round(sw.Elapsed.TotalMilliseconds, 1),
             TopChildren = children,
+            Map = BuildMap(map, topChildren, rootPath),
             LargestFiles = largest,
             ExtensionBreakdown = extList,
             DuplicateGroups = duplicates
         };
+    }
+
+    private const int MapDepth = 5;
+
+    /// <summary>Sizes of the upper folder levels; everything below counts towards its nearest one.</summary>
+    private sealed class Folder(string path, int depth)
+    {
+        private readonly List<Folder> _children = []; // only the worker that lists this folder adds to it
+        private long _bytes;
+        private int _files;
+
+        public int Depth => depth;
+        public string FullPath => path;
+
+        public Folder Add(string childPath)
+        {
+            var c = new Folder(childPath, depth + 1);
+            _children.Add(c);
+            return c;
+        }
+
+        public void Count(long bytes, int files)
+        {
+            Interlocked.Add(ref _bytes, bytes);
+            Interlocked.Add(ref _files, files);
+        }
+
+        public long TotalBytes() => _bytes + _children.Sum(c => c.TotalBytes());
+        public int TotalFiles() => _files + _children.Sum(c => c.TotalFiles());
+
+        /// <summary>Steps into a folder that holds nearly everything, so "Users" becomes "Users\\Name".</summary>
+        public FolderGroup ToGroup(string root)
+        {
+            long total = TotalBytes();
+            var sized = _children.Select(c => (Folder: c, Size: c.TotalBytes())).Where(c => c.Size > 0).OrderByDescending(c => c.Size).ToList();
+            if (depth < MapDepth - 1 && sized.Count > 0 && sized[0].Size >= total * 0.85) return sized[0].Folder.ToGroup(root);
+            var shown = sized.Take(24).Select(c => new TreeNodeSummary(Path.GetFileName(c.Folder.FullPath), c.Folder.FullPath, c.Size, c.Folder.TotalFiles(), true)).ToList();
+            // Files directly in the folder and the small rest share one block without a name.
+            long rest = _bytes + sized.Skip(24).Sum(c => c.Size);
+            if (rest > 0) shown.Add(new TreeNodeSummary("", path, rest, 0, true));
+            return new FolderGroup(Path.GetRelativePath(root, path), path, total, shown);
+        }
+    }
+
+    private static bool IsLink(string dir)
+    {
+        try { return (File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    private static List<FolderGroup> BuildMap(IEnumerable<FolderGroup> groups, IEnumerable<TreeNodeSummary> top, string root)
+    {
+        var files = top.Where(t => !t.IsDirectory && t.SizeBytes > 0).OrderByDescending(t => t.SizeBytes).ToList();
+        var all = groups.ToList();
+        if (files.Count > 0) all.Add(new FolderGroup("", root, files.Sum(f => f.SizeBytes), files.Take(24).ToList()));
+        return all.OrderByDescending(g => g.SizeBytes).Take(16).ToList();
     }
 
     private static void RecordFile(

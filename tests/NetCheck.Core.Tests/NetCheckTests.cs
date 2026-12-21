@@ -12,6 +12,13 @@ namespace NetCheck.Core.Tests;
 
 public sealed class NetCheckTests
 {
+    [Theory]
+    [InlineData("http://user:secret@proxy.local:8080/", "http://proxy.local:8080")]
+    [InlineData("user:se/cr@et@proxy.local:8080", "proxy.local:8080")]
+    [InlineData("http://proxy.local:8080", "http://proxy.local:8080")]
+    public void ProxyCheck_DisplayAddress_DropsCredentials(string value, string expected) =>
+        Assert.Equal(expected, NetCheck.Core.Checks.ProxyCheck.DisplayAddress(value, redact: false));
+
     [Fact]
     public void DnsWireCodec_BuildAndParseAQuery_RoundTripsCorrectly()
     {

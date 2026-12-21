@@ -807,6 +807,19 @@ public sealed class ProxyCheck : ICheck
 {
     public string Id => "proxy";
 
+    /// <summary>Scheme, host and port only: proxy addresses may carry a user name and password.</summary>
+    public static string DisplayAddress(string value, bool redact)
+    {
+        value = value.Trim();
+        int schemeEnd = value.IndexOf("://", StringComparison.Ordinal);
+        string scheme = schemeEnd < 0 ? "" : value[..(schemeEnd + 3)];
+        // Cut at the last '@' first, so a password containing '/', '?' or '@' cannot leak.
+        string rest = value[scheme.Length..];
+        rest = rest[(rest.LastIndexOf('@') + 1)..];
+        int end = rest.IndexOfAny(['/', '?', '#']);
+        return PrivacyRedactor.RedactText(scheme + (end < 0 ? rest : rest[..end]), redact);
+    }
+
     public Task<CheckResult> RunAsync(DiagnosticOptions options, DiagnosticContext context, CancellationToken ct)
     {
         var sw = Stopwatch.StartNew();
@@ -831,11 +844,11 @@ public sealed class ProxyCheck : ICheck
         bool hasProxy = (proxyUri is not null && proxyUri != probeUri) || !string.IsNullOrWhiteSpace(envHttp) || !string.IsNullOrWhiteSpace(envHttps);
 
         if (proxyUri is not null && proxyUri != probeUri)
-            details.Add(new CheckDetail(lang == DiagnosticLanguage.Tr ? "Sistem Proxy" : "System Proxy", proxyUri.ToString()));
+            details.Add(new CheckDetail(lang == DiagnosticLanguage.Tr ? "Sistem Proxy" : "System Proxy", DisplayAddress(proxyUri.ToString(), options.RedactSensitive)));
         if (!string.IsNullOrWhiteSpace(envHttp))
-            details.Add(new CheckDetail("HTTP_PROXY", envHttp));
+            details.Add(new CheckDetail("HTTP_PROXY", DisplayAddress(envHttp, options.RedactSensitive)));
         if (!string.IsNullOrWhiteSpace(envHttps))
-            details.Add(new CheckDetail("HTTPS_PROXY", envHttps));
+            details.Add(new CheckDetail("HTTPS_PROXY", DisplayAddress(envHttps, options.RedactSensitive)));
 
         if (!hasProxy)
         {

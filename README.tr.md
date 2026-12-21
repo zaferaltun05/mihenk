@@ -2,21 +2,25 @@
 
 İnternetini, bilgisayarının sağlığını, diskini ve dosyalarını kontrol eden, yardım isterken gereken bilgileri hazırlayan tek bir Windows programı. English: [README.md](README.md)
 
-Mihenk taşına sürülen metalin bıraktığı iz, metalin ne kadar saf olduğunu gösterir. Burada da her kontrol taşta bir iz bırakır: dolgun pirinç iz iyi, kesik iz dikkat, kısa kırmızı iz sorun demektir.
+![Kontroller](docs/screenshots/checks-dark.png)
 
-![Genel bakış](docs/screenshots/overview-light.png)
+Adı, altının gerçek olup olmadığını gösteren mihenk taşından gelir.
 
 ## Neler yapar
 
 | Bölüm | İçinde ne var |
 |---|---|
-| Genel bakış | Tek seferde dokuz kontrol, bulguların sade listesi, doğru araca götüren düğme |
+| Kontroller | Disk alanı, geçici dosyalar, güncellemeler, sürücüler, başlangıç programları, hizmetler, hata kayıtları ve pil tek listede, her biri için ne yapılacağıyla; beş onarım |
 | İnternet | Sürekli ölçüm, kesinti geçmişi, sağlayıcına gösterebileceğin PDF rapor, adım adım ağ testi |
-| Sağlık | Disk, geçici dosyalar, güncelleme, açılış, sürücüler, sistem hataları, hizmetler; beş onarım; pil yıpranması |
-| Disk ve dosyalar | Neyin yer kapladığı, en büyük dosyalar, aynı dosyanın kopyaları; önizlemeli ve geri alınabilir düzenleme |
+| Disk | Neyin yer kapladığını gösteren harita, büyük dosyalar, aynı dosyanın kopyaları, dosya türleri |
+| Dosya düzenleyici | Dosyaları klasörlere ayırma ya da yeniden adlandırma; önizlemeli ve geri alınabilir |
 | Destek | Kişisel bilgileri gizlenmiş destek paketi; Windows kayıtları ve çok büyük günlük dosyaları için okuyucu |
 
 Türkçe ve İngilizce, açık ve koyu görünüm.
+
+![İnternet](docs/screenshots/internet-light.png)
+
+![Disk haritası](docs/screenshots/disk-map.png)
 
 ## Kendi başına yapmadıkları
 

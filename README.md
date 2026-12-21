@@ -2,21 +2,25 @@
 
 One Windows program that checks your internet, PC health, disk and files, and prepares what you need when you ask for help. Türkçe: [README.tr.md](README.tr.md)
 
-A *mihenk* is a touchstone: rub metal on it and the mark shows how pure the metal is. Here each check leaves a mark on the stone. A full brass mark is fine, a broken one needs attention, a short red one is a problem.
+![Checks](docs/screenshots/checks-dark.png)
 
-![Overview](docs/screenshots/overview-light.png)
+*Mihenk* is Turkish for touchstone, the stone that shows whether gold is real.
 
 ## What it does
 
 | Section | What you get |
 |---|---|
-| Overview | Nine checks at once, a plain list of findings, and a button that takes you to the right tool |
+| Checks | Disk space, temporary files, updates, drivers, startup, services, error log and battery in one list, with what to do about each; five repairs |
 | Internet | Continuous measuring, outage history, a PDF report for your provider, a step-by-step network test |
-| Health | Disk, temporary files, updates, startup, drivers, system errors, services; five repairs; battery wear |
-| Disk and files | What takes up space, largest files, copies of the same file; sort or rename files with preview and undo |
+| Disk | A map of what takes up space, largest files, copies of the same file, file types |
+| File organizer | Sort files into folders or rename them, with preview and undo |
 | Support | A support bundle with personal details masked; a reader for Windows logs and very large log files |
 
 Turkish and English, light and dark.
+
+![Internet](docs/screenshots/internet-light.png)
+
+![Disk map](docs/screenshots/disk-map.png)
 
 ## What it does not do on its own
 

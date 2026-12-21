@@ -170,10 +170,15 @@ internal sealed class ModuleBridge
 
     // ---- health and battery --------------------------------------------------------------------
 
-    private DoctorReport ScanHealth()
+    private object ScanHealth()
     {
-        _health = WindowsScanner.ScanAll();
-        return HealthEvaluator.Evaluate(_health, DoctorLang);
+        var o = _health = WindowsScanner.ScanAll();
+        return new
+        {
+            report = HealthEvaluator.Evaluate(o, DoctorLang),
+            // Startup commands stay out: they can hold paths and arguments nobody needs to see here.
+            observed = new { o.Disks, o.TempFiles, startup = o.StartupItems.Select(s => s.Name).ToList(), o.CriticalEvents72h, o.DriverIssues, o.CoreServices },
+        };
     }
 
     private static object RunFix(string fixId)
