@@ -1,3 +1,5 @@
+<img src="assets/icon.png" width="72" alt="">
+
 # Mihenk
 
 İnternetini, bilgisayarının sağlığını, diskini ve dosyalarını kontrol eden, yardım isterken gereken bilgileri hazırlayan tek bir Windows programı. English: [README.md](README.md)

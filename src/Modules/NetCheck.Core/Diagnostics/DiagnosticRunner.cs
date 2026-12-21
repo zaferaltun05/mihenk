@@ -48,7 +48,7 @@ public sealed class DiagnosticRunner
 
         return new DiagnosticReport
         {
-            ToolVersion = "1.2.1",
+            ToolVersion = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "0.0.0",
             GeneratedAtUtc = DateTimeOffset.UtcNow,
             OperatingSystem = RuntimeInformation.OSDescription,
             TargetHost = options.TargetHost,

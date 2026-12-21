@@ -106,7 +106,6 @@ public static class ReportExporter
   .wrap { max-width: 1020px; margin: 0 auto; padding: 32px 24px 48px; }
   header { display: flex; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 1px solid var(--border); padding-bottom: 20px; margin-bottom: 24px; }
   .brand { display: flex; align-items: center; gap: 12px; }
-  .logo { width: 40px; height: 40px; border-radius: 10px; background: linear-gradient(135deg, #06b6d4, #0284c7); display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 18px; }
   h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
   .sub { color: var(--muted); font-size: 13px; }
   .meta-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 24px; }
@@ -146,7 +145,7 @@ public static class ReportExporter
 <div class="wrap">
   <header>
     <div class="brand">
-      <div class="logo">NC</div>
+      <svg width="36" height="36" viewBox="0 0 512 512" aria-hidden="true"><rect x="16" y="16" width="480" height="480" rx="108" fill="#E0B25C"/><path d="M92 334H132L176 174L232 274L288 174L332 334" fill="none" stroke="#222226" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/><circle cx="416" cy="334" r="24" fill="#222226"/></svg>
       <div>
         <h1>{{E(Strings.Get("app.title", lang))}}</h1>
         <div class="sub">{{E(Strings.Get("app.tagline", lang))}} · v{{E(report.ToolVersion)}}</div>

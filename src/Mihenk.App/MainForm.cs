@@ -37,7 +37,8 @@ internal sealed class MainForm : Form, IHostServices
         _paths = paths;
         _startHidden = startHidden;
         Text = "Mihenk";
-        try { Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!); } catch (ArgumentException) { }
+        // The whole .ico, so Windows picks the layer drawn for each size.
+        using (var ico = typeof(MainForm).Assembly.GetManifestResourceStream("app.ico")!) Icon = new Icon(ico);
         // Sizes are in device pixels under PerMonitorV2: scale the logical size for the current DPI.
         MinimumSize = LogicalToDeviceUnits(new Size(760, 520));
         Size = LogicalToDeviceUnits(new Size(1120, 720));

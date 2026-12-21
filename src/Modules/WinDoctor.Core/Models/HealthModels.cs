@@ -8,7 +8,15 @@ public sealed record DiskObservation(string Name, string Format, double TotalGb,
 public sealed record TempObservation(int FileCount, long TotalBytes, int OldFileCount, long ReclaimableBytes);
 public sealed record StartupEntry(string Name, string Scope, string Command);
 public sealed record DriverIssue(string DeviceName, int ErrorCode, string ErrorMeaning);
-public sealed record ServiceObservation(string ServiceName, string DisplayName, string Status);
+
+/// <param name="StartsOnDemand">Windows starts it when needed (manual, trigger or delayed start), so a stopped state is normal.</param>
+public sealed record ServiceObservation(string ServiceName, string DisplayName, string Status, bool StartsOnDemand = false, bool Disabled = false)
+{
+    public bool Running => Status.Equals("Running", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Stopped although it should run, or turned off. Turning printing off is a common, harmless choice.</summary>
+    public bool NeedsAttention => !Running && (Disabled ? ServiceName != "Spooler" : !StartsOnDemand);
+}
 
 public sealed record SystemObservations
 {

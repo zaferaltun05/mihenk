@@ -7,4 +7,7 @@
 - Disk map with two folder levels; a full drive is scanned by several workers and every file is read once.
 - The organizer uses Turkish folder names when the program is in Turkish.
 - Proxy addresses in the network report no longer include a user name or password.
+- New logo, with a thicker drawing for small sizes; tray states keep the same tile and change the mark.
+- A stopped Windows service is reported only when it should be running.
+- Local addresses and MAC addresses are masked in the network test and its report.
 - The restore point confirmation shows exactly the command that runs.

@@ -37,5 +37,6 @@ $zip = Join-Path $OutDir "$name-$version-win-x64.zip"
 if (Test-Path $zip) { Remove-Item $zip }
 Compress-Archive -Path $stage -DestinationPath $zip
 $sum = "{0}  {1}" -f (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant(), (Split-Path $zip -Leaf)
-Set-Content -Path (Join-Path $OutDir "SHA256SUMS.txt") -Value $sum -Encoding ascii
+# A plain LF ending, so "sha256sum -c" finds the file.
+[IO.File]::WriteAllText((Join-Path (Resolve-Path $OutDir) "SHA256SUMS.txt"), "$sum`n")
 $sum

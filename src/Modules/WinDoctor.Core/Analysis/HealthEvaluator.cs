@@ -207,22 +207,24 @@ public static class HealthEvaluator
         }
         else
         {
-            var stoppedCore = obs.CoreServices.Where(s => !s.Status.Equals("Running", StringComparison.OrdinalIgnoreCase)).ToList();
-            if (stoppedCore.Count > 2)
+            var failed = obs.CoreServices.Where(s => s.NeedsAttention).Select(s => s.DisplayName).ToList();
+            var waiting = obs.CoreServices.Where(s => !s.Running && !s.NeedsAttention && !s.Disabled).Select(s => s.DisplayName).ToList();
+            if (failed.Count > 0)
             {
                 score -= 10;
                 checks.Add(new("services", tr ? "Temel Windows Hizmetleri" : "Core Windows Services", CheckSeverity.Warning,
-                    $"{obs.CoreServices.Count - stoppedCore.Count}/{obs.CoreServices.Count} " + (tr ? "çalışıyor" : "running"),
-                    tr ? $"Bazı hizmetler çalışmıyor: {string.Join(", ", stoppedCore.Select(s => s.ServiceName))}."
-                       : $"Some core services are not running: {string.Join(", ", stoppedCore.Select(s => s.ServiceName))}.",
+                    tr ? $"{failed.Count} hizmet durmuş" : $"{failed.Count} stopped",
+                    tr ? $"Çalışması gereken hizmet durmuş: {string.Join(", ", failed)}." : $"Should be running but is stopped: {string.Join(", ", failed)}.",
                     tr ? "Hizmetler (services.msc) üzerinden başlangıç türünü kontrol edin." : "Verify startup type in Services (services.msc).",
                     null));
             }
             else
             {
                 checks.Add(new("services", tr ? "Temel Windows Hizmetleri" : "Core Windows Services", CheckSeverity.Healthy,
-                    $"{obs.CoreServices.Count - stoppedCore.Count}/{obs.CoreServices.Count} " + (tr ? "çalışıyor" : "running"),
-                    tr ? "Temel Windows hizmetleri normal çalışıyor." : "Core Windows services are operating normally.",
+                    tr ? "Sorun yok" : "No problems",
+                    waiting.Count > 0
+                        ? (tr ? $"Gerekince başlayan, şu an çalışmayan: {string.Join(", ", waiting)}. Bu normaldir." : $"Starts when needed, not running now: {string.Join(", ", waiting)}. This is normal.")
+                        : (tr ? "Temel Windows hizmetleri normal çalışıyor." : "Core Windows services are operating normally."),
                     null, null));
             }
         }

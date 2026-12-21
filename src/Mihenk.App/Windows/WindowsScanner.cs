@@ -154,23 +154,32 @@ public static class WindowsScanner
         var list = new List<ServiceObservation>();
         try
         {
-            using var s = new ManagementObjectSearcher("SELECT Name, DisplayName, State FROM Win32_Service");
-            var map = new Dictionary<string, (string Disp, string State)>(StringComparer.OrdinalIgnoreCase);
+            using var s = new ManagementObjectSearcher("SELECT Name, DisplayName, State, StartMode FROM Win32_Service");
+            var map = new Dictionary<string, (string Disp, string State, string Mode)>(StringComparer.OrdinalIgnoreCase);
             foreach (ManagementObject o in s.Get())
             {
                 string n = o["Name"]?.ToString() ?? "";
                 if (!string.IsNullOrEmpty(n))
-                    map[n] = (o["DisplayName"]?.ToString() ?? n, o["State"]?.ToString() ?? "Unknown");
+                    map[n] = (o["DisplayName"]?.ToString() ?? n, o["State"]?.ToString() ?? "Unknown", o["StartMode"]?.ToString() ?? "");
             }
             foreach (var n in names)
             {
                 if (map.TryGetValue(n, out var info))
-                    list.Add(new ServiceObservation(n, info.Disp, info.State));
+                    list.Add(new ServiceObservation(n, info.Disp, info.State, info.Mode == "Manual" || StartsLater(n), info.Mode == "Disabled"));
             }
             return (list, list.Count > 0 ? ProbeState.Available : ProbeState.Unavailable);
         }
         catch (UnauthorizedAccessException) { return (list, ProbeState.PermissionDenied); }
         catch { return (list, ProbeState.Error); }
+    }
+
+    /// <summary>Trigger-start and delayed services may be stopped at any moment without anything being wrong.</summary>
+    private static bool StartsLater(string service)
+    {
+        using var k = Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Services\{service}");
+        if (k?.GetValue("DelayedAutostart") is 1) return true;
+        using var triggers = k?.OpenSubKey("TriggerInfo");
+        return triggers is not null;
     }
 
     public static (bool Ok, string Message) ExecuteConfirmedFix(string fixId)

@@ -212,7 +212,7 @@ internal sealed class ModuleBridge
         var cts = new CancellationTokenSource();
         Interlocked.Exchange(ref _netCts, cts)?.Cancel();
         var report = await new DiagnosticRunner().RunAsync(
-            new DiagnosticOptions { TargetHost = host, QuickMode = quick, Language = _isTurkish() ? DiagnosticLanguage.Tr : DiagnosticLanguage.En },
+            new DiagnosticOptions { TargetHost = host, QuickMode = quick, RedactSensitive = true, Language = _isTurkish() ? DiagnosticLanguage.Tr : DiagnosticLanguage.En },
             (r, done, total) => { if (!quick) Emit("net.progress", new { check = r, done, total }); }, cts.Token).ConfigureAwait(false);
         if (!quick) _netReport = report;
         return report;

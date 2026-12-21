@@ -17,6 +17,14 @@ public static class DoctorReportExporter
 
     public static string ToJson(DoctorReport report) => JsonSerializer.Serialize(report, JsonOpts);
 
+    private static string Label(CheckSeverity severity, bool tr) => severity switch
+    {
+        CheckSeverity.Healthy => tr ? "İyi" : "Healthy",
+        CheckSeverity.Warning => tr ? "Dikkat" : "Warning",
+        CheckSeverity.Critical => tr ? "Sorun" : "Critical",
+        _ => tr ? "Okunamadı" : "Unknown",
+    };
+
     public static string ToHtml(DoctorReport r, DoctorLanguage lang)
     {
         bool tr = lang == DoctorLanguage.Tr;
@@ -27,7 +35,7 @@ public static class DoctorReportExporter
             string cls = c.Severity.ToString().ToLowerInvariant();
             rows.AppendLine($"""
               <tr>
-                <td><span class="b b-{cls}">{E(c.Severity.ToString().ToUpperInvariant())}</span></td>
+                <td><span class="b b-{cls}">{E(Label(c.Severity, tr))}</span></td>
                 <td><strong>{E(c.Category)}</strong></td>
                 <td><code>{E(c.Metric)}</code></td>
                 <td>{E(c.Summary)}{(string.IsNullOrEmpty(c.Recommendation) ? "" : $"<div class=\"rec\">{E(c.Recommendation)}</div>")}</td>

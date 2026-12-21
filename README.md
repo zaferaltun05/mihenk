@@ -1,3 +1,5 @@
+<img src="assets/icon.png" width="72" alt="">
+
 # Mihenk
 
 One Windows program that checks your internet, PC health, disk and files, and prepares what you need when you ask for help. Türkçe: [README.tr.md](README.tr.md)

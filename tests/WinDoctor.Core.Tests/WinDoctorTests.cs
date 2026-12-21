@@ -51,6 +51,18 @@ public sealed class WinDoctorTests
         Assert.Contains("Mihenk", html);
     }
 
+    [Theory]
+    [InlineData(true, false, CheckSeverity.Healthy)]  // manual or trigger start: stopped is normal
+    [InlineData(false, false, CheckSeverity.Warning)] // automatic, yet stopped
+    [InlineData(false, true, CheckSeverity.Warning)]  // turned off
+    public void HealthEvaluator_StoppedService_WarnsOnlyWhenItShouldRun(bool onDemand, bool disabled, CheckSeverity expected)
+    {
+        var obs = HealthyObs() with { CoreServices = [new("wuauserv", "Windows Update", "Stopped", onDemand, disabled)] };
+        var check = HealthEvaluator.Evaluate(obs, DoctorLanguage.En).Checks.Single(c => c.Id == "services");
+        Assert.Equal(expected, check.Severity);
+        Assert.Contains("Windows Update", check.Summary);
+    }
+
     [Fact]
     public void CleanOldTempFiles_DeletesOnlyOldFilesAndPreservesFreshFiles()
     {
