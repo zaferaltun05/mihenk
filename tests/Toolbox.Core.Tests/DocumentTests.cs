@@ -76,4 +76,29 @@ public class DocumentTests
         Assert.Contains("eski ş", Read("word/document.xml"));
         Assert.Equal(4, clean.Entries.Count);
     }
+
+    [Fact]
+    public void Finds_properties_under_other_names_and_drops_the_preview()
+    {
+        using var dir = new TempDir();
+        const string rel = "http://schemas.openxmlformats.org/";
+        using (var zip = ZipFile.Open(dir["a.docx"], ZipArchiveMode.Create))
+            foreach (var (name, text) in new[]
+            {
+                ("[Content_Types].xml", "<Types xmlns=\"t\"><Override PartName=\"/docProps/thumbnail.emf\" ContentType=\"image/x-emf\"/><Override PartName=\"/word/document.xml\" ContentType=\"d\"/></Types>"),
+                ("_rels/.rels", $"<Relationships xmlns=\"r\"><Relationship Id=\"1\" Type=\"{rel}package/2006/relationships/metadata/core-properties\" Target=\"/Meta/Kim.xml\"/><Relationship Id=\"2\" Type=\"{rel}package/2006/relationships/metadata/thumbnail\" Target=\"docProps/thumbnail.emf\"/><Relationship Id=\"3\" Type=\"{rel}officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/></Relationships>"),
+                ("meta/kim.xml", "<c><creator>Ali Veli</creator></c>"), ("DOCPROPS/APP.XML", "<p><Company>Ali Ltd</Company></p>"), ("docProps/thumbnail.emf", "picture"),
+                ("word/document.xml", "<d/>"), ("word/header1.xml", "<w:hdr xmlns:w=\"w\"><w:rPrChange w:author=\"Ali\"/></w:hdr>"), ("word/people.xml", "<p/>"),
+            })
+                using (var w = new StreamWriter(zip.CreateEntry(name).Open())) w.Write(text);
+        var r = OfficeCleaner.Clean(dir["a.docx"], dir["b.docx"]);
+        Assert.Equal(["creator: Ali Veli", "Company: Ali Ltd"], r.Removed);
+        Assert.Equal(["changes", "people"], r.Left);
+        using var clean = ZipFile.OpenRead(dir["b.docx"]);
+        string Read(string n) { using var s = new StreamReader(clean.GetEntry(n)!.Open()); return s.ReadToEnd(); }
+        Assert.Null(clean.GetEntry("docProps/thumbnail.emf"));
+        Assert.DoesNotContain("thumbnail", Read("_rels/.rels") + Read("[Content_Types].xml"));
+        Assert.Contains("word/document.xml", Read("_rels/.rels"));
+        Assert.DoesNotContain("Ali", Read("meta/kim.xml") + Read("DOCPROPS/APP.XML"));
+    }
 }

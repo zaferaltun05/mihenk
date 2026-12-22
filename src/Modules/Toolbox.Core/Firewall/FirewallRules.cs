@@ -33,12 +33,20 @@ public static class FirewallRules
         using var key = Registry.LocalMachine.OpenSubKey(Key) ?? throw new IOException("The firewall rules cannot be read.");
         var names = new Dictionary<string, string>();
         string Text(string s) => !s.StartsWith('@') ? s : names.TryGetValue(s, out var known) ? known : names[s] = Resource(s);
-        return [.. key.GetValueNames().Select(id => key.GetValue(id) is string v ? Parse(id, v, File.Exists, Text) : null).OfType<FirewallRule>()
+        return [.. key.GetValueNames().Select(id => key.GetValue(id) is string v ? Parse(id, v, Missing, Text) : null).OfType<FirewallRule>()
             .OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)];
     }
 
+    /// <summary>True only when Windows says the file is not there. A file that may not be looked at counts as present.</summary>
+    internal static bool Missing(string path)
+    {
+        try { File.GetAttributes(path); return false; }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return false; }
+    }
+
     /// <summary>"v2.33|Action=Allow|Active=TRUE|Dir=In|Protocol=6|LPort=80|App=C:\...|Name=...|". Null when it is not a rule.</summary>
-    internal static FirewallRule? Parse(string id, string value, Func<string, bool> exists, Func<string, string> text)
+    internal static FirewallRule? Parse(string id, string value, Func<string, bool> missing, Func<string, string> text)
     {
         if (!value.StartsWith('v')) return null;
         var all = value.Split('|').Select(p => p.Split('=', 2)).Where(p => p.Length == 2).ToLookup(p => p[0], p => p[1], StringComparer.OrdinalIgnoreCase);
@@ -47,7 +55,7 @@ public static class FirewallRules
         var app = One("App");
         var path = app is null || app.Equals("System", StringComparison.OrdinalIgnoreCase) ? null : Environment.ExpandEnvironmentVariables(app);
         // Only a plain local path can be called missing; a network share may just be offline.
-        var dead = path is { Length: > 3 } && path[1] == ':' && Directory.Exists(path[..3]) && !exists(path);
+        var dead = path is { Length: > 3 } && path[1] == ':' && Directory.Exists(path[..3]) && missing(path);
         var protocol = One("Protocol") switch { null => "*", "6" => "TCP", "17" => "UDP", "1" => "ICMP", "58" => "ICMPv6", var p => p };
         var group = One("EmbedCtxt");
         return new(id, text(One("Name") ?? id), One("Dir") != "Out", One("Action") == "Allow", One("Active") == "TRUE", path, One("Svc") is { } s && s != "*" ? s : null, One("AppPkgId"),

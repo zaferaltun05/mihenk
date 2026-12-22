@@ -18,16 +18,34 @@ public class FirewallTests
     [Fact]
     public void Reads_firewall_rules()
     {
-        var r = FirewallRules.Parse("{A-1}", Raw, _ => false, s => s == "@x.dll,-1" ? "Shown" : s)!;
+        var r = FirewallRules.Parse("{A-1}", Raw, _ => true, s => s == "@x.dll,-1" ? "Shown" : s)!;
         Assert.Equal(("Shown", true, true, true, "TCP", "80, 443", "Private, Domain", true, true), (r.Name, r.Inbound, r.Allow, r.Enabled, r.Protocol, r.Ports, r.Profiles, r.Dead, r.Own));
-        Assert.False(FirewallRules.Parse("x", Raw.Replace("C:\\Gone\\a.exe", "System"), _ => false, s => s)!.Dead);
-        Assert.True(FirewallRules.Parse("CoreNet-DNS-Out-UDP", Raw, _ => true, s => s)!.Locked);
+        Assert.False(FirewallRules.Parse("x", Raw.Replace("C:\\Gone\\a.exe", "System"), _ => true, s => s)!.Dead);
+        Assert.True(FirewallRules.Parse("CoreNet-DNS-Out-UDP", Raw, _ => false, s => s)!.Locked);
         Assert.Null(FirewallRules.Parse("x", "", _ => true, s => s));
         Assert.Equal("Some.App", FirewallRules.PackageName("@{Some.App_1.0_x64__a?ms-resource://Some.App/x}"));
         Assert.NotEmpty(FirewallRules.Read());
         Assert.Equal(["Public"], FirewallRules.SwitchedOff(6, kind => kind == 2));
         Assert.Empty(FirewallRules.SwitchedOff(2, kind => kind == 2));
         FirewallRules.SwitchedOff(); // the real state differs by computer, reading it must work
+    }
+
+    [Fact]
+    public void A_program_that_may_not_be_looked_at_is_not_called_missing()
+    {
+        using var dir = new TempDir();
+        File.WriteAllText(dir["a.exe"], "");
+        Assert.False(FirewallRules.Missing(dir["a.exe"]));
+        Assert.True(FirewallRules.Missing(dir["b.exe"]));
+        Assert.True(FirewallRules.Missing(dir[@"no\b.exe"]));
+        var folder = new DirectoryInfo(dir.Path).CreateSubdirectory("closed");
+        File.WriteAllText(Path.Combine(folder.FullName, "c.exe"), "");
+        var me = System.Security.Principal.WindowsIdentity.GetCurrent().User!;
+        var deny = new System.Security.AccessControl.FileSystemAccessRule(me, System.Security.AccessControl.FileSystemRights.FullControl, System.Security.AccessControl.InheritanceFlags.ObjectInherit, System.Security.AccessControl.PropagationFlags.None, System.Security.AccessControl.AccessControlType.Deny);
+        var rights = folder.GetAccessControl();
+        rights.AddAccessRule(deny); folder.SetAccessControl(rights);
+        try { Assert.False(FirewallRules.Missing(Path.Combine(folder.FullName, "c.exe"))); }
+        finally { rights.RemoveAccessRule(deny); folder.SetAccessControl(rights); }
     }
 
     [Fact]

@@ -5,7 +5,7 @@ Fewer screens that matter more: 18 instead of a growing list, and two new sectio
 
 New
 - Firewall: search the rules, turn them on or off, find rules of programs that are gone, block a program. Warns when Windows Firewall is off.
-- Files, Cover a document: covers parts of a PDF or picture and writes a copy without text layer or details. Windows text recognition suggests mail addresses, IBANs, card, ID and phone numbers. Removes the author details of Office files.
+- Files, Cover a document: covers parts of a PDF or picture and writes a copy without text layer or details. Windows text recognition suggests mail addresses, IBANs, card, ID and phone numbers. Removes the author details and preview picture of Office files.
 
 Better
 - Network test: starts with google.com. When an HTTPS connection breaks off, it tries once more over IPv4 before calling the site unreachable, and says so when GoodbyeDPI is running.

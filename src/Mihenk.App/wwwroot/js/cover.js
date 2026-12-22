@@ -72,7 +72,7 @@ export function cover(root, tools) {
     if (!path) return;
     const { file, result } = await call('cover.office', { path });
     if (!file.saved) return;
-    const LEFT = { comments: L('açıklamalar', 'comments'), changes: L('değişiklik geçmişi', 'tracked changes'), pictures: L('resimlerin kendi bilgileri', 'details inside pictures'), embedded: L('gömülü dosyalar', 'embedded files') };
+    const LEFT = { comments: L('açıklamalar', 'comments'), changes: L('değişiklik geçmişi', 'tracked changes'), pictures: L('resimlerin kendi bilgileri', 'details inside pictures'), embedded: L('gömülü dosyalar', 'embedded files'), people: L('kişi listesi', 'the list of people'), preview: L('önizleme resmi', 'the preview picture') };
     pane.replaceChildren(el('h1', L('Temiz kopya kaydedildi', 'The clean copy is saved')), el('p.q.sel', file.path), result.removed.length ? el('h2', L('Silinenler', 'Removed')) : el('p', L('Belgede zaten bilgi yoktu.', 'The document held no details.')), result.removed.length ? el('pre', result.removed.join('\n')) : '', result.left.length ? el('p', L(`İçinde kalanlar: ${result.left.map(x => LEFT[x]).join(', ')}. Bunları Office içinden sil.`, `Still inside: ${result.left.map(x => LEFT[x]).join(', ')}. Remove these in Office.`)) : '', foot(btn(L('Tamam', 'OK'), side)));
   }
   function bar() {
