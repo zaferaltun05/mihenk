@@ -95,10 +95,10 @@ function ask(kids, action, danger) {
 }
 /** Asks before anything that changes the computer. Resolves to true only on the confirm button. */
 export const confirm = ({ title, text, command, action }) => ask([el('h1', title), el('p', text), command && el('pre', command)], action);
-export async function prompt({ title, text, placeholder, action }) {
-  const input = el('input', { type: 'text', placeholder, 'aria-label': title, spellcheck: false, onkeydown: e => { if (e.key === 'Enter' && input.value.trim()) document.getElementById('dlg').close('yes'); } });
+export async function prompt({ title, text, placeholder, action, secret }) {
+  const input = el('input', { type: secret ? 'password' : 'text', placeholder, 'aria-label': title, spellcheck: false, onkeydown: e => { if (e.key === 'Enter' && input.value.trim()) document.getElementById('dlg').close('yes'); } });
   setTimeout(() => input.focus());
-  return await ask([el('h1', title), el('p', text), input], action) ? input.value.trim() : '';
+  return await ask([el('h1', title), el('p', text), input], action) ? secret ? input.value : input.value.trim() : '';
 }
 
 const guard = (b, work) => async () => {

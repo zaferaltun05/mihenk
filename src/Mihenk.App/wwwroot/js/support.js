@@ -1,7 +1,10 @@
 import { L, btn, bytes, call, cmd, confirm, day, el, facts, fail, foot, icon, line, num, pri, save, split, time, toast, toggle } from './core.js';
 
-export const views = () => [['bundle', L('Destek paketi', 'Support bundle')], ['actions', L('İşlemler', 'Actions')], ['logs', L('Günlükler', 'Logs')]];
-export const mount = (root, view, tools) => ({ bundle, actions, logs })[view](root, tools);
+import { compare } from './compare.js';
+import { steps } from './steps.js';
+
+export const views = () => [['bundle', L('Destek paketi', 'Support bundle')], ['actions', L('İşlemler', 'Actions')], ['logs', L('Günlükler', 'Logs')], ['steps', L('Adım kaydı', 'Record steps')], ['compare', L('Karşılaştır', 'Compare')]];
+export const mount = (root, view, tools) => ({ bundle, actions, logs, steps, compare })[view](root, tools);
 const mask = { maskUser: true, maskHost: true, maskIp: true, maskMac: true }, outputs = {};
 
 async function bundle(root, tools) {

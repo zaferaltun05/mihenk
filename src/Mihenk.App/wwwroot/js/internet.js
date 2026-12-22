@@ -1,8 +1,7 @@
 import { L, btn, call, cmd, confirm, dateTime, day, duration, el, facts, fail, foot, icon, latency, ms, num, on, pct, pri, prompt, save, saved, sep, split, state, svg, sw, time, toggle } from './core.js';
-import { devices, ports } from './network.js';
 
-export const views = () => [['line', L('Bağlantı', 'Connection')], ['targets', L('Adresler', 'Addresses')], ['test', L('Ağ testi', 'Network test')], ['devices', L('Cihazlar', 'Devices')], ['ports', L('Portlar', 'Ports')]];
-export const mount = (root, view, tools) => ({ line, targets, test, devices, ports })[view](root, tools);
+export const views = () => [['line', L('Bağlantı', 'Connection')], ['targets', L('Adresler', 'Addresses')]];
+export const mount = (root, view, tools) => ({ line, targets })[view](root, tools);
 
 const STATE = () => ({ online: L('Bağlantı çalışıyor', 'Connection works'), degraded: L('Bazı adresler yanıt vermiyor', 'Some addresses do not answer'), dns_down: L('Adres çözümleme çalışmıyor', 'Name lookup does not work'), internet_down: L('İnternet yok, modem yanıt veriyor', 'No internet, the router answers'), local_down: L('Modeme ulaşılamıyor', 'The router cannot be reached'), no_network: L('Ağ bağlantısı yok', 'No network connection'), unknown: L('İlk ölçüm yapılıyor', 'Taking the first measurement') });
 const DOWN = ['internet_down', 'local_down', 'no_network'];
@@ -108,7 +107,7 @@ async function targets(root, tools) {
 }
 
 let last = null, target = 'example.com';
-function test(root, tools) {
+export function test(root, tools) {
   const MARK = { pass: ['\uE73E', 'none'], warn: ['\uE7BA', 'warn'], fail: ['\uE7BA', 'bad'], skipped: ['\uE711', 'none'], unknown: ['\uE9CE', 'none'] };
   const input = el('input', { type: 'text', value: target, 'aria-label': L('Site adresi', 'Site address'), spellcheck: false, oninput: e => { target = e.target.value; } });
   const report = cmd('\uE74E', L('Rapor kaydet', 'Save report'), save('net.export')), stop = btn(L('Durdur', 'Stop'), () => call('net.cancel'));

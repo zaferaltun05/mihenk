@@ -19,7 +19,9 @@ public sealed record RepairOperation(string Id, string Command, string? Tool, st
     /// The script that runs elevated. It only writes to the pipe and never reads from it, opens it at Identification
     /// level so the other end cannot act with its rights, and loads modules and tools from the Windows folder only.
     /// </summary>
-    internal string Script(string pipe) => Head.Replace("PIPE", pipe) + (Tool is null ? RestorePoint(Command) : RunTool(Tool, Arguments, Utf16Output)) + Tail;
+    internal string Script(string pipe) => Wrap(pipe, Tool is null ? RestorePoint(Command) : RunTool(Tool, Arguments, Utf16Output));
+
+    internal static string Wrap(string pipe, string body) => Head.Replace("PIPE", pipe) + body + Tail;
 
     private const string Head = """
         $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'

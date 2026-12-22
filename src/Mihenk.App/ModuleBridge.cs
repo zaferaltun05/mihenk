@@ -69,6 +69,10 @@ internal sealed partial class ModuleBridge
         _battery = new HistoryStore(Path.Combine(paths.DataDir, "battery-history.jsonl"));
         _files = new OperationExecutor(Path.Combine(paths.DataDir, "file-journals"));
         _devices = new LanRadar.Core.Memory(Path.Combine(paths.DataDir, "devices.json"));
+        _data = paths.DataDir;
+        _plans = new(Path.Combine(_data, "ip-plan.json"));
+        _profiles = new(Path.Combine(_data, "network-profiles.json"));
+        _snapshots = new(Path.Combine(_data, "snapshots"));
     }
 
     /// <summary>Returns false when the method belongs to another dispatcher.</summary>
@@ -80,7 +84,7 @@ internal sealed partial class ModuleBridge
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
             var method = Str(root, "method") ?? "";
-            if (method.Split('.')[0] is not ("dialog" or "health" or "battery" or "net" or "disk" or "files" or "kit" or "log" or "lan" or "port" or "backup")) return false;
+            if (method.Split('.')[0] is not ("dialog" or "health" or "battery" or "net" or "disk" or "files" or "kit" or "log" or "lan" or "port" or "backup" or "mail" or "cert" or "plan" or "profile" or "firewall" or "snapshot" or "cover" or "steps")) return false;
             id = Str(root, "id");
             var p = root.TryGetProperty("params", out var pp) ? pp : default;
             var result = await InvokeAsync(method, p).ConfigureAwait(false);
@@ -162,7 +166,7 @@ internal sealed partial class ModuleBridge
         "log.windows" => WindowsEvents(Str(p, "channel") == "Application" ? "Application" : "System"),
         "log.export" => _log is null ? new { saved = false } : await SaveAsync($"mihenk-log-{DateTime.Now:yyyyMMdd}.log", "Log (*.log)|*.log",
             f => _log.ExportFilteredStream(f, Str(p, "query"), Flag(p, "regex"), Level(p))),
-        _ => throw new InvalidOperationException($"Unknown method '{method}'"),
+        _ => await InvokeToolAsync(method, p),
     };
 
     private DoctorLanguage DoctorLang => _isTurkish() ? DoctorLanguage.Tr : DoctorLanguage.En;

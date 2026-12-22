@@ -1,11 +1,13 @@
 import { L, btn, call, confirm, dateTime, el, facts, foot, icon, line, num, pri, split, state, toast } from './core.js';
 import { backup } from './backup.js';
+import { cover } from './cover.js';
 
-export const views = () => [['now', L('Düzenle', 'Organize')], ['past', L('Geçmiş', 'History')], ['backup', L('Yedek kontrolü', 'Backup check')]];
+export const views = () => [['now', L('Düzenle', 'Organize')], ['past', L('Geçmiş', 'History')], ['backup', L('Yedek kontrolü', 'Backup check')], ['cover', L('Belge karart', 'Cover a document')]];
 let folder = '', recipe = 'type', sub = false, own = { type: 'findReplace', param1: '', param2: '' };
 
 export function mount(root, view, tools) {
   if (view === 'backup') return backup(root, tools);
+  if (view === 'cover') return cover(root, tools);
   tools([]);
   return view === 'past' ? past(root) : now(root);
 }

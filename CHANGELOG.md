@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0] - 2026-12-22
+Eight new tools, and two new sections: Network (moved out of Internet) and Security.
+- Security, Mail: reads the header of an .eml or .msg file or pasted text and says whether the sender is confirmed, what looks odd and where the message waited. Checks SPF, DKIM and DMARC of a domain and adds up DMARC reports.
+- Security, Certificates: end dates and problems of certificates in Windows, in files and on servers, with a calendar file for reminders.
+- Security, Firewall: search the rules, turn them on or off, find rules of programs that are gone, block a program.
+- Network, IP settings: saved settings per place. When the router does not answer, the earlier settings come back.
+- Network, IP plan: networks, VLANs and fixed addresses with overlaps, next free address, splitting and CSV.
+- Files, Cover a document: covers parts of a PDF or picture and writes a copy without text layer or details. Windows text recognition suggests mail addresses, IBANs, card, ID and phone numbers. Removes the author details of Office files.
+- Support, Record steps: a picture and a sentence for every click, saved as HTML, PDF or Markdown.
+- Support, Compare: shows which Windows settings changed between two moments or two computers, and compares two gpresult reports.
+
 ## [0.3.0] - 2026-12-22
 First public release. LanRadar, PortFinder and BackupCheck are now part of Mihenk.
 - Internet, Devices: name, maker, type and address of every device on the local network; new ones are marked and you can name them.

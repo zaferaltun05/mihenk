@@ -32,6 +32,9 @@ public static class RepairRunner
 
     public static Task<RepairResult> RunAsync(RepairOperation op, Action<double?> progress) => RunAsync(op.Id, op.Script, progress, Process.Start);
 
+    /// <summary>Runs a script another module built. It sets $r to the outcome and may write lines to $w.</summary>
+    public static Task<RepairResult> RunScriptAsync(string id, string body) => RunAsync(id, pipe => RepairOperation.Wrap(pipe, body), _ => { }, Process.Start);
+
     /// <param name="start">Starts the process; tests pass one that needs no permission.</param>
     internal static async Task<RepairResult> RunAsync(string id, Func<string, string> script, Action<double?> progress, Func<ProcessStartInfo, Process?> start, TimeSpan? connectWithin = null)
     {
