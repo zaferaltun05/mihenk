@@ -201,6 +201,21 @@ public sealed class GatewayCheck : ICheck
     }
 }
 
+/// <summary>GoodbyeDPI rewrites the start of connections, which some servers answer by breaking them off.</summary>
+public static class PacketTool
+{
+    public static bool IsRunning()
+    {
+        var found = Process.GetProcessesByName("goodbyedpi");
+        foreach (var p in found) p.Dispose();
+        return found.Length > 0;
+    }
+
+    public static string Explain(DiagnosticLanguage lang) => lang == DiagnosticLanguage.Tr
+        ? "GoodbyeDPI çalışıyor ve bağlantıların başlangıcını değiştiriyor. Bazı sunucular bu yüzden bağlantıyı kesebilir. Emin olmak için onu durdurup testi tekrarla."
+        : "GoodbyeDPI is running and changes the start of connections. Some servers may break them off because of that. To be sure, stop it and run the test again.";
+}
+
 public sealed class DnsCheck : ICheck
 {
     public string Id => "dns";
@@ -273,7 +288,9 @@ public sealed class DnsCheck : ICheck
             summary = lang == DiagnosticLanguage.Tr
                 ? $"{options.TargetHost} çözümlendi ancak yavaş ({sysMs} ms)"
                 : $"Resolved {options.TargetHost}, but lookup was slow ({sysMs} ms)";
-            cause = lang == DiagnosticLanguage.Tr ? "Yapılandırılmış DNS sunucusu yavaş yanıt veriyor." : "Configured DNS server is responding slowly.";
+            cause = PacketTool.IsRunning()
+                ? (lang == DiagnosticLanguage.Tr ? "GoodbyeDPI çalışıyor. Ayarına göre DNS sorularını başka bir sunucuya yönlendirebilir; o zaman Windows'taki DNS ayarını değiştirmek sonucu değiştirmez." : "GoodbyeDPI is running. Depending on its settings it sends DNS queries to another server; changing the DNS setting in Windows then makes no difference.")
+                : (lang == DiagnosticLanguage.Tr ? "Yapılandırılmış DNS sunucusu yavaş yanıt veriyor." : "Configured DNS server is responding slowly.");
         }
         else if (publicOk > 0)
         {
@@ -650,6 +667,30 @@ public sealed class HttpTlsCheck : ICheck
 
     public async Task<CheckResult> RunAsync(DiagnosticOptions options, DiagnosticContext context, CancellationToken ct)
     {
+        var first = await TryAsync(options, ipv4Only: false, ct);
+        // A wrong certificate stays wrong. A connection that breaks off gets a second try over IPv4, as browsers do.
+        if (first.Status != CheckStatus.Fail || !Equals(first.Metrics["sslErrors"], nameof(SslPolicyErrors.None)) || ct.IsCancellationRequested) return first;
+        return Combine(first, await TryAsync(options, ipv4Only: true, ct), options.Language, PacketTool.IsRunning());
+    }
+
+    /// <summary>What two tries say together: a site that opens over IPv4 is not down.</summary>
+    public static CheckResult Combine(CheckResult first, CheckResult second, DiagnosticLanguage lang, bool packetTool)
+    {
+        bool tr = lang == DiagnosticLanguage.Tr;
+        string? tool = packetTool ? PacketTool.Explain(lang) : null;
+        if (second.Status == CheckStatus.Fail) return first with { ProbableCause = tool ?? first.ProbableCause };
+        return second with
+        {
+            Status = CheckStatus.Warn,
+            Summary = tr ? "İlk bağlantı kesildi, IPv4 üzerinden ikinci deneme çalıştı" : "The first connection broke off, a second try over IPv4 worked",
+            DurationMs = first.DurationMs + second.DurationMs,
+            Details = [.. second.Details, new(tr ? "İlk deneme" : "First try", first.Details[^1].Value)],
+            ProbableCause = tool ?? (tr ? "Site açılıyor ama bağlantı bazen kesiliyor. IPv6 yolu ya da bağlantıya karışan bir program neden olabilir." : "The site opens, but connections sometimes break off. The IPv6 route or a program that changes connections may cause this."),
+        };
+    }
+
+    private async Task<CheckResult> TryAsync(DiagnosticOptions options, bool ipv4Only, CancellationToken ct)
+    {
         var sw = Stopwatch.StartNew();
         var lang = options.Language;
         string? certSubject = null, certIssuer = null, tlsProtocol = null;
@@ -675,6 +716,18 @@ public sealed class HttpTlsCheck : ICheck
                 }
             }
         };
+
+        if (ipv4Only)
+            handler.ConnectCallback = async (c, token) =>
+            {
+                var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+                try
+                {
+                    await socket.ConnectAsync(await Dns.GetHostAddressesAsync(c.DnsEndPoint.Host, AddressFamily.InterNetwork, token), c.DnsEndPoint.Port, token);
+                    return new NetworkStream(socket, ownsSocket: true);
+                }
+                catch { socket.Dispose(); throw; }
+            };
 
         try
         {

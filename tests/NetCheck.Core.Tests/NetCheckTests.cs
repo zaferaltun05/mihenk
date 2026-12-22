@@ -192,6 +192,18 @@ public sealed class NetCheckTests
         Assert.Equal(CheckStatus.Warn, v.OverallStatus);
     }
 
+    [Fact]
+    public void Https_ThatWorksOnTheSecondTry_IsAWarningAndNotAnOutage()
+    {
+        var broken = Make("http", CheckStatus.Fail) with { Details = [new("Error", "timed out")], ProbableCause = "x" };
+        var worked = HttpTlsCheck.Combine(broken, Make("http", CheckStatus.Pass), DiagnosticLanguage.En, packetTool: true);
+        Assert.Equal(CheckStatus.Warn, worked.Status);
+        Assert.Contains("GoodbyeDPI", worked.ProbableCause);
+        Assert.Contains(worked.Details, d => d.Value == "timed out");
+        Assert.DoesNotContain("GoodbyeDPI", HttpTlsCheck.Combine(broken, Make("http", CheckStatus.Pass), DiagnosticLanguage.En, packetTool: false).ProbableCause);
+        Assert.Equal(CheckStatus.Fail, HttpTlsCheck.Combine(broken, broken, DiagnosticLanguage.En, packetTool: false).Status);
+    }
+
     private static CheckResult Make(string id, CheckStatus status) => new()
     {
         Id = id,
