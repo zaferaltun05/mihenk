@@ -17,6 +17,17 @@ public static class FirewallRules
     private const string Key = @"SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules";
     public const string OwnGroup = "Mihenk";
 
+    /// <summary>The kinds of network in use right now for which Windows Firewall is off, so that no rule has any effect there.</summary>
+    public static IReadOnlyList<string> SwitchedOff()
+    {
+        dynamic policy = Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FwPolicy2", true)!)!;
+        try { return SwitchedOff((int)policy.CurrentProfileTypes, kind => (bool)policy.FirewallEnabled[kind]); }
+        finally { Marshal.FinalReleaseComObject(policy); }
+    }
+
+    internal static IReadOnlyList<string> SwitchedOff(int inUse, Func<int, bool> enabled) =>
+        [.. new[] { (1, "Domain"), (2, "Private"), (4, "Public") }.Where(k => (inUse & k.Item1) != 0 && !enabled(k.Item1)).Select(k => k.Item2)];
+
     public static IReadOnlyList<FirewallRule> Read()
     {
         using var key = Registry.LocalMachine.OpenSubKey(Key) ?? throw new IOException("The firewall rules cannot be read.");

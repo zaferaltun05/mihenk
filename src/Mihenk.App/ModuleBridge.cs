@@ -238,6 +238,7 @@ internal sealed partial class ModuleBridge
             "update" => "ms-settings:windowsupdate",
             "store" => "ms-windows-store://downloadsandupdates",
             "apps" => "ms-settings:appsfeatures",
+            "firewall" => "windowsdefender://network/",
             _ => throw new ArgumentException(page),
         };
         Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });

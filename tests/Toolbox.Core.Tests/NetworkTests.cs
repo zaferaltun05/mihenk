@@ -181,6 +181,9 @@ public class NetworkTests
         Assert.Null(FirewallRules.Parse("x", "", _ => true, s => s));
         Assert.Equal("Some.App", FirewallRules.PackageName("@{Some.App_1.0_x64__a?ms-resource://Some.App/x}"));
         Assert.NotEmpty(FirewallRules.Read());
+        Assert.Equal(["Public"], FirewallRules.SwitchedOff(6, kind => kind == 2));
+        Assert.Empty(FirewallRules.SwitchedOff(2, kind => kind == 2));
+        FirewallRules.SwitchedOff(); // the real state differs by computer, reading it must work
     }
 
     [Fact]

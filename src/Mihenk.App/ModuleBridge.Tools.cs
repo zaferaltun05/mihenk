@@ -54,6 +54,7 @@ internal sealed partial class ModuleBridge
         "profile.apply" => await ApplyProfileAsync(p),
 
         "firewall.list" => _rules = FirewallRules.Read(),
+        "firewall.off" => FirewallRules.SwitchedOff(),
         "firewall.switch" => await ElevatedAsync("firewall", FirewallScript.Switch(FindRules(p), Flag(p, "on"))),
         "firewall.block" => await ElevatedAsync("firewall", FirewallScript.Block(Str(p, "path") ?? "")),
         "firewall.remove" => await ElevatedAsync("firewall", FirewallScript.Remove(FindRules(p).Single())),
