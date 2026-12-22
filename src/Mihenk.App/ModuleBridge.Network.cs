@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using LanRadar.Core;
 using PortFinder.Core;
+using WinDoctor.Core.Repair;
 
 namespace Mihenk.App;
 
@@ -124,10 +125,12 @@ internal sealed partial class ModuleBridge
         o.Name.Equals("msedgewebview2", StringComparison.OrdinalIgnoreCase) || o.ProcessId == Environment.ProcessId ? "own" : JsonNamingPolicy.CamelCase.ConvertName(Owners.Check(o).ToString());
 
     /// <summary>Closes only a program that was in the list, and only while it is still the same process.</summary>
-    private object ClosePortOwner(int pid)
+    private async Task<object> ClosePortOwnerAsync(int pid, bool admin)
     {
         if (!_owners.TryGetValue(pid, out var owner) || Block(owner) != "none") throw new InvalidOperationException("The program is not in the list.");
-        return new { outcome = Owners.Close(owner) };
+        if (!admin) return new { outcome = Owners.Close(owner) };
+        var r = await RepairRunner.RunScriptAsync("close", Owners.CloseScript(owner)).ConfigureAwait(false);
+        return new { outcome = r.Outcome switch { RepairOutcome.Completed => "closed", RepairOutcome.Refused => "refused", _ => "denied" } };
     }
 
     private static IReadOnlyList<(int From, int To)> ReservedPorts()

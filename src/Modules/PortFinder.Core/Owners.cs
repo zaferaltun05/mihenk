@@ -48,6 +48,10 @@ public static class Owners
         catch (Win32Exception) { return CloseOutcome.Denied; }
     }
 
+    /// <summary>For the elevated side, when the program itself runs as administrator. Made of two numbers only.</summary>
+    public static string CloseScript(Owner o) => Check(o) != CloseBlock.None ? throw new ArgumentException("This program cannot be closed here.")
+        : FormattableString.Invariant($"$p = Get-Process -Id {o.ProcessId}\nif ($p.StartTime.Ticks -eq {o.Started!.Value.Ticks}) {{ $p.Kill(); if ($p.WaitForExit(5000)) {{ $r = 'exit 0' }} }}\n");
+
     private static Owner Describe(int id, IReadOnlyList<string> services)
     {
         if (id == 0) return new(id, "Idle", null, null, services);

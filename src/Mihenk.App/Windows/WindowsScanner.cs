@@ -215,23 +215,4 @@ public static class WindowsScanner
         using var triggers = k?.OpenSubKey("TriggerInfo");
         return triggers is not null;
     }
-
-    public static (bool Ok, string Message) ExecuteConfirmedFix(string fixId)
-    {
-        switch (fixId)
-        {
-            case "clean-temp":
-                var res = HealthEvaluator.CleanOldTempFiles(Path.GetTempPath(), TimeSpan.FromHours(24));
-                return (true, $"Cleaned {res.DeletedFiles} files ({res.FreedBytes / 1_048_576.0:0.0} MB freed; {res.SkippedLockedFiles} in-use skipped).");
-            case "flush-dns":
-                using (var p = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "ipconfig.exe"), "/flushdns") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true })!)
-                {
-                    string outTxt = p.StandardOutput.ReadToEnd().Trim();
-                    p.WaitForExit(8000);
-                    return (p.ExitCode == 0, outTxt);
-                }
-            default:
-                return (false, $"Unknown fix id: {fixId}");
-        }
-    }
 }

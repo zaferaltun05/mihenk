@@ -64,6 +64,8 @@ public sealed class PortFinderTests
             Assert.Equal(copy, owner.Path, ignoreCase: true);
             Assert.Equal(CloseOutcome.AlreadyGone, Owners.Close(owner with { Started = owner.Started!.Value.AddSeconds(-5) }));
             Assert.False(process.HasExited);
+            Assert.Contains($"-Id {owner.ProcessId}\nif ($p.StartTime.Ticks -eq {owner.Started!.Value.Ticks})", Owners.CloseScript(owner));
+            Assert.Throws<ArgumentException>(() => Owners.CloseScript(owner with { Services = ["x"] }));
             Assert.Equal(CloseOutcome.Closed, Owners.Close(owner));
             Assert.Equal(CloseOutcome.AlreadyGone, Owners.Close(owner));
         }

@@ -94,7 +94,6 @@ async function fix(f) {
     return;
   }
   const r = await call('health.fix', { fixId: f.id });
-  if (r.freedBytes == null) return toast(r.ok ? L('Tamamlandı.', 'Done.') : L(`Çalıştırılamadı: ${r.message}`, `Could not run: ${r.message}`));
   toast(L(`${num(r.deleted)} dosya silindi, ${bytes(r.freedBytes)} yer açıldı. ${num(r.skipped)} dosya kullanımda olduğu için atlandı.`, `${num(r.deleted)} files deleted, ${bytes(r.freedBytes)} freed. ${num(r.skipped)} files in use were skipped.`));
   await runChecks();
   dispatchEvent(new Event('hashchange'));
@@ -116,7 +115,7 @@ function repairState(f) {
     if (p != null) bar.firstChild.style.width = `${p}%`;
     return [el('h2', p == null ? L('Çalışıyor…', 'Running…') : L(`Çalışıyor, ${pct(p, 0)}`, `Running, ${pct(p, 0)}`)), bar, el('p.q', L('Uzun sürebilir. Başka bölümlere geçebilirsin, Mihenk\'i kapatma.', 'This can take a while. You can use other sections, but keep Mihenk open.'))];
   }
-  const { outcome, exitCode, text } = repair.result, [title, note] = OUTCOME()[outcome];
+  const { outcome, exitCode } = repair.result, [title, note] = OUTCOME()[outcome], text = f.id === 'flush-dns' && outcome === 'completed' ? '' : repair.result.text;
   return [el('h2' + (outcome === 'failed' || outcome === 'lost' ? '.bad' : ''), title), note && el('p', note), exitCode ? el('p.q.num', L(`Çıkış kodu ${exitCode}`, `Exit code ${exitCode}`)) : '', text && el('p.q', L('Windows\'un yazdığı:', 'What Windows wrote:')), text && el('pre', text)];
 }
 

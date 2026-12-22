@@ -158,7 +158,7 @@ public sealed class SystemToolsTests : IDisposable
     [Fact]
     public void RepairOperations_AreAFixedList()
     {
-        Assert.Equal(["restore-point", "sfc-scan", "dism-health"], RepairOperation.All.Select(o => o.Id));
+        Assert.Equal(["flush-dns", "restore-point", "sfc-scan", "dism-health"], RepairOperation.All.Select(o => o.Id));
         Assert.Throws<ArgumentException>(() => RepairOperation.Find("sfc-scan; calc"));
         Assert.All(RepairOperation.All, o => Assert.DoesNotContain('"', o.Script("p"))); // passed as one quoted argument
         Assert.StartsWith(Environment.SystemDirectory, RepairRunner.Elevated("x").FileName);

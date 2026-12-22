@@ -130,7 +130,7 @@ internal sealed partial class ModuleBridge
         "lan.forget" => ForgetDevice(Str(p, "mac") ?? ""),
         "lan.open" => OpenDevice(Str(p, "mac") ?? ""),
         "port.list" => ReadPorts(),
-        "port.close" => ClosePortOwner(p.GetProperty("pid").GetInt32()),
+        "port.close" => await ClosePortOwnerAsync(p.GetProperty("pid").GetInt32(), Flag(p, "admin")),
 
         "backup.run" => CompareBackup(p),
         "backup.cancel" => Cancel(_backupCts),
@@ -221,13 +221,9 @@ internal sealed partial class ModuleBridge
             try { return await RepairRunner.RunAsync(repair, percent => Emit("health.repair", new { id = fixId, percent })); }
             finally { Volatile.Write(ref _repairing, 0); }
         }
-        if (fixId == "clean-temp")
-        {
-            var r = HealthEvaluator.CleanOldTempFiles(Path.GetTempPath(), TimeSpan.FromHours(24));
-            return new { ok = true, deleted = r.DeletedFiles, skipped = r.SkippedLockedFiles, freedBytes = r.FreedBytes };
-        }
-        var (ok, message) = WindowsScanner.ExecuteConfirmedFix(fixId);
-        return new { ok, message };
+        if (fixId != "clean-temp") throw new ArgumentException($"Unknown repair: {fixId}");
+        var r = HealthEvaluator.CleanOldTempFiles(Path.GetTempPath(), TimeSpan.FromHours(24));
+        return new { deleted = r.DeletedFiles, skipped = r.SkippedLockedFiles, freedBytes = r.FreedBytes };
     }
 
     /// <summary>Only these pages of Windows can be opened from the interface.</summary>

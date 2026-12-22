@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
+using System.Text;
 using HelpdeskKit.Core.Models;
 
 namespace Mihenk.App.Windows;
@@ -72,6 +73,12 @@ public static class SystemCollector
         };
     }
 
+    /// <summary>Command line tools write in the old DOS code page of the Windows language (857 for Turkish), not in UTF-8.</summary>
+    private static readonly Encoding ConsoleText = CodePagesEncodingProvider.Instance.GetEncoding(GetOEMCP()) ?? Encoding.UTF8;
+
+    [DllImport("kernel32.dll")]
+    private static extern int GetOEMCP();
+
     public static ActionRunResult RunQuickAction(string actionId)
     {
         var (exe, args, admin) = actionId switch
@@ -103,6 +110,8 @@ public static class SystemCollector
             {
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
+                StandardOutputEncoding = ConsoleText,
+                StandardErrorEncoding = ConsoleText,
                 UseShellExecute = false,
                 CreateNoWindow = true
             }

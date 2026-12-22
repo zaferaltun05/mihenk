@@ -8,6 +8,7 @@ public sealed record RepairOperation(string Id, string Command, string? Tool, st
 {
     public static IReadOnlyList<RepairOperation> All { get; } =
     [
+        new("flush-dns", "ipconfig.exe /flushdns", "ipconfig.exe", "/flushdns", false), // newer Windows versions refuse this without administrator rights
         new("restore-point", "Checkpoint-Computer -Description 'Mihenk' -RestorePointType MODIFY_SETTINGS", null, "", false),
         new("sfc-scan", "sfc.exe /scannow", "sfc.exe", "/scannow", true),
         new("dism-health", "Dism.exe /Online /Cleanup-Image /RestoreHealth", "Dism.exe", "/Online /Cleanup-Image /RestoreHealth", false),

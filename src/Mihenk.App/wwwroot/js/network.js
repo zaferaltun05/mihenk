@@ -89,8 +89,12 @@ export async function ports(root, tools) {
   }
   async function close(p) {
     if (!await confirm({ title: L(`${p.name} kapatılsın mı?`, `Close ${p.name}?`), text: L('Program hemen kapanır, kaydedilmemiş işler kaybolur.', 'The program ends at once and unsaved work is lost.'), command: p.path, action: L('Kapat', 'Close') })) return;
-    const { outcome } = await call('port.close', { pid: p.pid });
-    toast({ closed: L(`${p.name} kapatıldı.`, `${p.name} was closed.`), alreadyGone: L(`${p.name} zaten kapanmış.`, `${p.name} had already ended.`), denied: L(`${p.name} kapatılamadı, Windows izin vermedi.`, `${p.name} was not closed, Windows refused.`), stillRunning: L(`${p.name} henüz kapanmadı.`, `${p.name} has not ended yet.`) }[outcome]);
+    let { outcome } = await call('port.close', { pid: p.pid });
+    if (outcome === 'denied') {
+      if (!await confirm({ title: L('Yönetici yetkisiyle kapatılsın mı?', 'Close it as administrator?'), text: L(`${p.name} yönetici yetkisiyle çalışıyor, bu yüzden Windows kapatmaya izin vermedi.`, `${p.name} runs as administrator, so Windows did not allow closing it.`), command: p.path, action: L('Yönetici olarak kapat', 'Close as administrator') })) return;
+      ({ outcome } = await call('port.close', { pid: p.pid, admin: true }));
+    }
+    toast({ closed: L(`${p.name} kapatıldı.`, `${p.name} was closed.`), alreadyGone: L(`${p.name} zaten kapanmış.`, `${p.name} had already ended.`), denied: L(`${p.name} kapatılamadı, Windows izin vermedi.`, `${p.name} was not closed, Windows refused.`), refused: L('İzin verilmedi, program açık kaldı.', 'Permission was refused, the program is still open.'), stillRunning: L(`${p.name} henüz kapanmadı.`, `${p.name} has not ended yet.`) }[outcome]);
     await load();
   }
   async function load() { data = await call('port.list'); if (root.isConnected) show(Math.max(0, list.index)); }
