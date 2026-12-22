@@ -22,7 +22,6 @@ public static class DirectoryScanner
         long totalBytes = 0;
         int totalFiles = 0, totalDirs = 0, denied = 0;
 
-        var extStats = new ConcurrentDictionary<string, (long Bytes, int Count)>(StringComparer.OrdinalIgnoreCase);
         // Bounded top-K min-heap (O(K) memory instead of unbounded ConcurrentBag!)
         var largestGate = new object();
         var topLargestHeap = new PriorityQueue<FileEntrySummary, long>();
@@ -33,7 +32,6 @@ public static class DirectoryScanner
         void RecordBounded(FileInfo fi, long len)
         {
             string ext = string.IsNullOrEmpty(fi.Extension) ? "(none)" : fi.Extension.ToLowerInvariant();
-            extStats.AddOrUpdate(ext, (len, 1), (_, prev) => (prev.Bytes + len, prev.Count + 1));
 
             lock (largestGate)
             {
@@ -143,13 +141,6 @@ public static class DirectoryScanner
         while (topLargestHeap.Count > 0) largest.Add(topLargestHeap.Dequeue());
         largest.Sort((a, b) => b.SizeBytes.CompareTo(a.SizeBytes));
         var children = topChildren.OrderByDescending(c => c.SizeBytes).Take(40).ToList();
-        var extList = extStats
-            .Select(kv => new ExtensionBucket(
-                kv.Key, kv.Value.Bytes, kv.Value.Count,
-                totalBytes > 0 ? Math.Round(kv.Value.Bytes * 100.0 / totalBytes, 1) : 0))
-            .OrderByDescending(e => e.TotalBytes)
-            .Take(12)
-            .ToList();
 
         var duplicates = findDuplicates ? FindDuplicates(sizeBuckets, ct) : [];
         sw.Stop();
@@ -165,7 +156,6 @@ public static class DirectoryScanner
             TopChildren = children,
             Map = BuildMap(map, topChildren, rootPath),
             LargestFiles = largest,
-            ExtensionBreakdown = extList,
             DuplicateGroups = duplicates
         };
     }
@@ -224,27 +214,6 @@ public static class DirectoryScanner
         var all = groups.ToList();
         if (files.Count > 0) all.Add(new FolderGroup("", root, files.Sum(f => f.SizeBytes), files.Take(24).ToList()));
         return all.OrderByDescending(g => g.SizeBytes).Take(16).ToList();
-    }
-
-    private static void RecordFile(
-        FileInfo fi, long len,
-        ConcurrentDictionary<string, (long Bytes, int Count)> extStats,
-        ConcurrentBag<FileEntrySummary> topLargest,
-        ConcurrentDictionary<long, ConcurrentBag<string>> sizeBuckets,
-        bool trackDup)
-    {
-        string ext = string.IsNullOrEmpty(fi.Extension) ? "(none)" : fi.Extension.ToLowerInvariant();
-        extStats.AddOrUpdate(ext, (len, 1), (_, prev) => (prev.Bytes + len, prev.Count + 1));
-
-        if (len >= 1024 || topLargest.Count < 100)
-        {
-            topLargest.Add(new FileEntrySummary(fi.Name, fi.FullName, ext, len, fi.LastWriteTimeUtc));
-        }
-
-        if (trackDup && len >= 4096) // skip tiny files < 4KB for fast duplicate scan
-        {
-            sizeBuckets.GetOrAdd(len, _ => []).Add(fi.FullName);
-        }
     }
 
     private static List<DuplicateGroup> FindDuplicates(ConcurrentDictionary<long, ConcurrentBag<string>> sizeBuckets, CancellationToken ct)

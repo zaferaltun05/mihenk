@@ -1,6 +1,6 @@
 import { L, btn, bytes, call, cmd, confirm, day, el, facts, fail, foot, icon, line, num, on, pct, pri, save, split, state, toast } from './core.js';
 
-export const views = () => [['map', L('Harita', 'Map')], ['large', L('Büyük dosyalar', 'Large files')], ['copies', L('Kopyalar', 'Copies')], ['types', L('Türler', 'Types')], ['programs', L('Programlar', 'Programs')]];
+export const views = () => [['map', L('Harita', 'Map')], ['large', L('Büyük dosyalar', 'Large files')], ['copies', L('Kopyalar', 'Copies')], ['programs', L('Programlar', 'Programs')]];
 let report = null, copies = false, scanning = null, choosing = false, picked = null;
 const reveal = path => call('disk.reveal', { path });
 
@@ -14,8 +14,7 @@ export async function mount(root, view, tools) {
   if (!report || choosing) return start(root, again);
   if (view === 'map') return map(root);
   if (view === 'large') return large(root);
-  if (view === 'copies') return dupes(root);
-  types(root);
+  return dupes(root);
 }
 
 /** Scans in the background of the page: leaving and coming back shows the same progress. */
@@ -151,9 +150,4 @@ async function programs(root, tools) {
   root.replaceChildren(list.el);
   show(0);
   return on('disk.programs', now => { all = now; show(list.index); });
-}
-
-function types(root) {
-  const top = report.extensionBreakdown[0]?.totalBytes || 1;
-  root.replaceChildren(el('div.list.types', { style: 'height:100%' }, report.extensionBreakdown.map(x => { const b = el('i'); b.style.width = `${x.totalBytes / top * 100}%`; return el('div.li', { title: L(`${num(x.fileCount)} dosya`, `${num(x.fileCount)} files`) }, el('span', x.extension === '(none)' ? L('uzantısız', 'no extension') : x.extension), el('span.num.q', bytes(x.totalBytes)), el('span', b)); })));
 }

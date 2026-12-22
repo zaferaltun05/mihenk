@@ -46,7 +46,7 @@ public sealed class HelpdeskKitTests
         {
             var raw = SampleSnapshot();
             var mask = new MaskingOptions();
-            SupportBundleBuilder.CreateZipBundle(zipPath, raw, mask, KitLanguage.Tr, "Host WORKSTATION-42 IP 10.0.5.9 MAC AA:BB:CC:DD:EE:FF");
+            SupportBundleBuilder.CreateZipBundle(zipPath, raw, mask, KitLanguage.Tr);
 
             Assert.True(File.Exists(zipPath));
             using var zip = ZipFile.OpenRead(zipPath);
@@ -54,7 +54,7 @@ public sealed class HelpdeskKitTests
             Assert.Contains("summary.txt", names);
             Assert.Contains("system-info.json", names);
             Assert.Contains("report.html", names);
-            Assert.Contains("action-output.log", names);
+            Assert.Equal(names, SupportBundleBuilder.PreviewManifest(raw, mask, KitLanguage.Tr).Select(m => m.FileName));
 
             using var sr = new StreamReader(zip.GetEntry("summary.txt")!.Open());
             string txt = sr.ReadToEnd();
@@ -83,18 +83,6 @@ public sealed class HelpdeskKitTests
         string maskedLog = PrivacyMasker.MaskText("Tailscale 100.97.44.12 user alice.smith", new MaskingOptions(), "alice.smith", "WORKSTATION-42");
         Assert.Contains("100.97.x.x", maskedLog);
         Assert.DoesNotContain("alice.smith", maskedLog);
-    }
-
-    [Fact]
-    public void SupportBundleBuilder_ManifestPreviewReflectsActionLogPresence()
-    {
-        var raw = SampleSnapshot();
-        var withoutLog = SupportBundleBuilder.PreviewManifest(raw, new MaskingOptions(), KitLanguage.En, null);
-        Assert.Equal(3, withoutLog.Count);
-
-        var withLog = SupportBundleBuilder.PreviewManifest(raw, new MaskingOptions(), KitLanguage.Tr, "ipconfig output");
-        Assert.Equal(4, withLog.Count);
-        Assert.Contains(withLog, m => m.FileName == "action-output.log");
     }
 
     [Fact]

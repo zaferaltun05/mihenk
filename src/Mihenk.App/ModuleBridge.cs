@@ -14,7 +14,6 @@ using HelpdeskKit.Core.Bundle;
 using HelpdeskKit.Core.Models;
 using HelpdeskKit.Core.Privacy;
 using InternetEvidence.Core.Settings;
-using LogLens.Core.Indexing;
 using Microsoft.VisualBasic.FileIO;
 using Microsoft.Win32;
 using Mihenk.App.Windows;
@@ -26,7 +25,6 @@ using WinDoctor.Core.Models;
 using WinDoctor.Core.Repair;
 using WinDoctor.Core.Reports;
 using WinDoctor.Core.Windows;
-using LogLevel = LogLens.Core.Indexing.LogLevel;
 
 namespace Mihenk.App;
 
@@ -56,10 +54,8 @@ internal sealed partial class ModuleBridge
     private DiskScanReport? _disk;
     private DryRunPlan? _plan;
     private SystemSnapshot? _system;
-    private StreamingLogIndex? _log;
     private IReadOnlyList<InstalledProgram> _programs = [];
     private int _repairing;
-    private string _actionLog = "";
 
     public ModuleBridge(MainForm form, AppPaths paths, Func<bool> isTurkish, Action<string> send)
     {
@@ -69,10 +65,6 @@ internal sealed partial class ModuleBridge
         _battery = new HistoryStore(Path.Combine(paths.DataDir, "battery-history.jsonl"));
         _files = new OperationExecutor(Path.Combine(paths.DataDir, "file-journals"));
         _devices = new LanRadar.Core.Memory(Path.Combine(paths.DataDir, "devices.json"));
-        _data = paths.DataDir;
-        _plans = new(Path.Combine(_data, "ip-plan.json"));
-        _profiles = new(Path.Combine(_data, "network-profiles.json"));
-        _snapshots = new(Path.Combine(_data, "snapshots"));
     }
 
     /// <summary>Returns false when the method belongs to another dispatcher.</summary>
@@ -84,7 +76,7 @@ internal sealed partial class ModuleBridge
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
             var method = Str(root, "method") ?? "";
-            if (method.Split('.')[0] is not ("dialog" or "health" or "battery" or "net" or "disk" or "files" or "kit" or "log" or "lan" or "port" or "backup" or "mail" or "cert" or "plan" or "profile" or "firewall" or "snapshot" or "cover" or "steps")) return false;
+            if (method.Split('.')[0] is not ("dialog" or "health" or "battery" or "net" or "disk" or "files" or "kit" or "log" or "lan" or "port" or "mail" or "firewall" or "cover")) return false;
             id = Str(root, "id");
             var p = root.TryGetProperty("params", out var pp) ? pp : default;
             var result = await InvokeAsync(method, p).ConfigureAwait(false);
@@ -105,7 +97,6 @@ internal sealed partial class ModuleBridge
     private async Task<object?> InvokeAsync(string method, JsonElement p) => method switch
     {
         "dialog.folder" => await PickFolderAsync(),
-        "dialog.log" => await PickLogAsync(),
 
         "health.scan" => ScanHealth(),
         "health.fix" => await RunFixAsync(Str(p, "fixId") ?? ""),
@@ -132,10 +123,6 @@ internal sealed partial class ModuleBridge
         "port.list" => ReadPorts(),
         "port.close" => await ClosePortOwnerAsync(p.GetProperty("pid").GetInt32(), Flag(p, "admin")),
 
-        "backup.run" => CompareBackup(p),
-        "backup.cancel" => Cancel(_backupCts),
-        "backup.export" => await ExportBackupAsync(p),
-
         "disk.drives" => DriveInfo.GetDrives().Where(d => d.IsReady && d.DriveType is DriveType.Fixed or DriveType.Removable && d.IsReady)
             .Select(d => new { name = d.Name, label = d.VolumeLabel, totalBytes = d.TotalSize, freeBytes = d.AvailableFreeSpace }).ToList(),
         "disk.scan" => ScanDisk(p),
@@ -155,17 +142,10 @@ internal sealed partial class ModuleBridge
 
         "kit.read" => ReadSystem(p),
         "kit.copy" => await CopySummaryAsync(p),
-        "kit.action" => RunAction(p),
         "kit.export" => await ExportBundleAsync(p),
 
         "log.crash" => CrashLog.Info(),
         "log.crashOpen" => CrashLog.Open(),
-        "log.open" => OpenLog(Str(p, "path") ?? ""),
-        "log.page" => new { lines = _log is null ? [] : _log.ReadPage(Math.Max(1, p.GetProperty("startLine").GetInt64()), 200, Str(p, "query"), Flag(p, "regex"), Level(p)) },
-        "log.tail" => new { lines = _log is null ? [] : _log.ReadAppendedTail(p.GetProperty("lastLine").GetInt64()) },
-        "log.windows" => WindowsEvents(Str(p, "channel") == "Application" ? "Application" : "System"),
-        "log.export" => _log is null ? new { saved = false } : await SaveAsync($"mihenk-log-{DateTime.Now:yyyyMMdd}.log", "Log (*.log)|*.log",
-            f => _log.ExportFilteredStream(f, Str(p, "query"), Flag(p, "regex"), Level(p))),
         _ => await InvokeToolAsync(method, p),
     };
 
@@ -179,12 +159,6 @@ internal sealed partial class ModuleBridge
     {
         using var dlg = new FolderBrowserDialog { UseDescriptionForTitle = true, Description = _isTurkish() ? "Klasör seçin" : "Choose a folder" };
         return dlg.ShowDialog(_form) == DialogResult.OK ? dlg.SelectedPath : null;
-    });
-
-    private Task<string?> PickLogAsync() => _form.OnUi(() =>
-    {
-        using var dlg = new OpenFileDialog { Filter = "Log (*.log;*.txt)|*.log;*.txt|*.*|*.*" };
-        return dlg.ShowDialog(_form) == DialogResult.OK ? dlg.FileName : null;
     });
 
     private async Task<object> SaveAsync(string fileName, string filter, Action<string> write)
@@ -371,8 +345,7 @@ internal sealed partial class ModuleBridge
         return new
         {
             summary = SupportBundleBuilder.BuildTicketSummary(_system, Mask(p), KitLang),
-            manifest = SupportBundleBuilder.PreviewManifest(_system, Mask(p), KitLang, _actionLog),
-            actions = SupportBundleBuilder.QuickActions,
+            manifest = SupportBundleBuilder.PreviewManifest(_system, Mask(p), KitLang),
         };
     }
 
@@ -382,50 +355,12 @@ internal sealed partial class ModuleBridge
         return _form.OnUi(() => { Clipboard.SetText(text); return true; });
     }
 
-    private object RunAction(JsonElement p)
-    {
-        _system ??= SystemCollector.Collect();
-        var id = Str(p, "actionId") ?? "";
-        var r = SystemCollector.RunQuickAction(id);
-        _actionLog = $"[{DateTime.UtcNow:O}] {id} (exit {r.ExitCode})\n{r.Output}\n\n" + _actionLog;
-        return new { ok = r.Success, output = PrivacyMasker.MaskText(r.Output, Mask(p), _system.UserName, _system.MachineName) };
-    }
-
     private Task<object> ExportBundleAsync(JsonElement p)
     {
         var mask = Mask(p);
         var system = _system ??= SystemCollector.Collect();
         return SaveAsync($"mihenk-destek-{DateTime.Now:yyyyMMdd-HHmm}.zip", "ZIP (*.zip)|*.zip",
-            f => SupportBundleBuilder.CreateZipBundle(f, system, mask, KitLang, _actionLog));
-    }
-
-    // ---- logs ----------------------------------------------------------------------------------
-
-    private object OpenLog(string path)
-    {
-        _log = StreamingLogIndex.Build(path);
-        return new { summary = _log.Summary, lines = _log.ReadPage(1, 200) };
-    }
-
-    private object WindowsEvents(string channel)
-    {
-        _log = null;
-        var lines = new List<LogLine>();
-        using var log = new EventLog(channel);
-        var total = log.Entries.Count;
-        for (var i = total - 1; i >= Math.Max(0, total - 200); i--)
-        {
-            using var e = log.Entries[i];
-            var level = e.EntryType switch
-            {
-                EventLogEntryType.Error or EventLogEntryType.FailureAudit => LogLevel.Error,
-                EventLogEntryType.Warning => LogLevel.Warn,
-                _ => LogLevel.Info,
-            };
-            var msg = (e.Message ?? "").ReplaceLineEndings(" ");
-            lines.Add(new LogLine(total - i, level, e.TimeGenerated.ToString("yyyy-MM-dd HH:mm:ss"), $"{e.Source}: {(msg.Length > 300 ? msg[..300] + "…" : msg)}"));
-        }
-        return new { lines };
+            f => SupportBundleBuilder.CreateZipBundle(f, system, mask, KitLang));
     }
 
     // ---- parameters ----------------------------------------------------------------------------
@@ -435,6 +370,4 @@ internal sealed partial class ModuleBridge
 
     private static bool Flag(JsonElement e, string n, bool fallback = false) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(n, out var v) && v.ValueKind is JsonValueKind.True or JsonValueKind.False ? v.GetBoolean() : fallback;
-
-    private static LogLevel? Level(JsonElement p) => Enum.TryParse<LogLevel>(Str(p, "level"), true, out var l) ? l : null;
 }

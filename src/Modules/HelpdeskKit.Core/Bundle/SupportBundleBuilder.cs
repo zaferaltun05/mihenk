@@ -19,19 +19,6 @@ public static class SupportBundleBuilder
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
     };
 
-    public static IReadOnlyList<QuickActionInfo> QuickActions { get; } =
-    [
-        new("displaydns", "Inspect Network Config", "Ağ Yapılandırmasını Oku", "ipconfig /all",
-            "Captures full IP, gateway, DHCP, and DNS adapter configuration (read-only).",
-            "Tam IP, ağ geçidi, DHCP ve DNS bağdaştırıcı yapılandırmasını okur (salt okunur).", false),
-        new("netstat", "Active Listening Ports", "Dinleyen Portları Listele", "netstat -ano",
-            "Lists active TCP/UDP connections and listening PIDs (read-only).",
-            "Etkin TCP/UDP bağlantıları ve dinleyen süreç ID'lerini listeler (salt okunur).", false),
-        new("winsock", "Reset Winsock Catalog", "Winsock Kataloğunu Sıfırla", "netsh winsock reset",
-            "Repairs corrupted Windows network socket catalog. Requires Administrator & reboot.",
-            "Bozuk Windows ağ soket kataloğunu onarır. Yönetici yetkisi ve yeniden başlatma gerekir.", true)
-    ];
-
     public static string BuildTicketSummary(SystemSnapshot raw, MaskingOptions mask, KitLanguage lang)
     {
         var s = PrivacyMasker.Apply(raw, mask);
@@ -80,7 +67,7 @@ public static class SupportBundleBuilder
 """;
     }
 
-    public static IReadOnlyList<BundleManifestEntry> PreviewManifest(SystemSnapshot raw, MaskingOptions mask, KitLanguage lang, string? actionLog)
+    public static IReadOnlyList<BundleManifestEntry> PreviewManifest(SystemSnapshot raw, MaskingOptions mask, KitLanguage lang)
     {
         var s = PrivacyMasker.Apply(raw, mask);
         string txt = BuildTicketSummary(raw, mask, lang);
@@ -93,15 +80,10 @@ public static class SupportBundleBuilder
             new("system-info.json", "Structured hardware, disk, and network JSON", "Yapılandırılmış donanım, disk ve ağ JSON verisi", Encoding.UTF8.GetByteCount(json)),
             new("report.html", "Standalone visual HTML support report", "Bağımsız görsel HTML destek raporu", Encoding.UTF8.GetByteCount(html))
         };
-        if (!string.IsNullOrWhiteSpace(actionLog))
-        {
-            string maskedLog = PrivacyMasker.MaskText(actionLog, mask, raw.UserName, raw.MachineName);
-            list.Add(new("action-output.log", "Captured quick-action console output (masked)", "Çalıştırılan hızlı işlem konsol çıktısı (maskeli)", Encoding.UTF8.GetByteCount(maskedLog)));
-        }
         return list;
     }
 
-    public static void CreateZipBundle(string zipPath, SystemSnapshot raw, MaskingOptions mask, KitLanguage lang, string? actionLog = null)
+    public static void CreateZipBundle(string zipPath, SystemSnapshot raw, MaskingOptions mask, KitLanguage lang)
     {
         var masked = PrivacyMasker.Apply(raw, mask);
         if (File.Exists(zipPath)) File.Delete(zipPath);
@@ -110,12 +92,6 @@ public static class SupportBundleBuilder
         WriteEntry(zip, "summary.txt", BuildTicketSummary(raw, mask, lang));
         WriteEntry(zip, "system-info.json", JsonSerializer.Serialize(masked, JsonOpts));
         WriteEntry(zip, "report.html", BuildHtmlReport(raw, mask, lang));
-
-        if (!string.IsNullOrWhiteSpace(actionLog))
-        {
-            string maskedLog = PrivacyMasker.MaskText(actionLog, mask, raw.UserName, raw.MachineName);
-            WriteEntry(zip, "action-output.log", maskedLog);
-        }
     }
 
     private static void WriteEntry(ZipArchive zip, string name, string content)

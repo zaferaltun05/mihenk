@@ -1,4 +1,4 @@
-import { L, btn, call, cmd, confirm, dateTime, day, duration, el, facts, fail, foot, icon, latency, ms, num, on, pct, pri, prompt, save, saved, sep, split, state, svg, sw, time, toggle } from './core.js';
+import { L, btn, call, cmd, confirm, dateTime, day, duration, el, facts, fail, foot, icon, latency, ms, num, on, pct, prompt, save, saved, sep, split, state, svg, sw, time, toggle } from './core.js';
 
 export const views = () => [['line', L('Bağlantı', 'Connection')], ['targets', L('Adresler', 'Addresses')]];
 export const mount = (root, view, tools) => ({ line, targets })[view](root, tools);

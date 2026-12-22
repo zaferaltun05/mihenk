@@ -29,14 +29,3 @@ public sealed record MaskingOptions
     public bool MaskPrivateIps { get; init; } = true;
     public bool MaskMacAddresses { get; init; } = true;
 }
-
-public sealed record QuickActionInfo(
-    string Id,
-    string NameEn,
-    string NameTr,
-    string CommandPreview,
-    string DescriptionEn,
-    string DescriptionTr,
-    bool RequiresAdmin);
-
-public sealed record ActionRunResult(string ActionId, bool Success, int ExitCode, string Output);

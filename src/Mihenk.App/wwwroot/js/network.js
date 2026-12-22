@@ -1,5 +1,5 @@
 // Devices on the local network, and the ports programs wait on. Both are views of the network section.
-import { L, btn, call, cmd, confirm, dateTime, el, facts, fail, foot, icon, line, ms, num, on, pri, split, toast } from './core.js';
+import { L, btn, call, cmd, confirm, dateTime, el, facts, fail, foot, icon, line, ms, num, on, split, toast } from './core.js';
 
 const KIND = () => ({ thisComputer: ['\uE7F8', L('Bu bilgisayar', 'This computer')], computer: ['\uE7F8', L('Bilgisayar', 'Computer')], router: ['\uE704', L('Modem', 'Router')], appleMobile: ['\uE8EA', L('iPhone veya iPad', 'iPhone or iPad')], tvOrCast: ['\uE7F4', L('Televizyon', 'TV or streaming device')], printer: ['\uE749', L('Yazıcı', 'Printer')], camera: ['\uE722', L('Kamera', 'Camera')], storage: ['\uEDA2', L('Ağ depolama', 'Network storage')], unknown: ['\uE9CE', L('Bilinmiyor', 'Unknown')] });
 const SERVICE = { 22: 'SSH', 80: 'HTTP', 443: 'HTTPS', 445: 'SMB', 554: 'RTSP', 631: 'IPP', 3389: 'RDP', 8009: 'Cast', 9100: 'RAW 9100', 62078: 'iOS' };

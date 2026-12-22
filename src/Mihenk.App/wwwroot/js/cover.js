@@ -1,5 +1,5 @@
 // A picture with black boxes drawn on it, and the page that covers personal data in a PDF or picture.
-import { L, btn, call, cmd, el, fail, foot, line, num, on, pri, save, saved, sep, toast } from './core.js';
+import { L, btn, call, cmd, el, fail, foot, num, on, pri, saved, toast } from './core.js';
 
 /** Drag to add a box, click one to remove it. Boxes are {x,y,w,h} in parts of the picture. */
 export function sheet(src, boxes, changed = () => {}) {

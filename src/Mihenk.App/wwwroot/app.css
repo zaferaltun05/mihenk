@@ -52,16 +52,11 @@ main{min-width:0;min-height:0;overflow:hidden}
 .li[aria-selected=true]{background:var(--sel)}
 .li>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .files .li{grid-template-columns:78px minmax(0,1.1fr) minmax(0,1fr);gap:12px;height:34px}
-.logs .li{grid-template-columns:18px 118px minmax(0,1fr);gap:8px;height:30px}
 .plan .li{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:16px;height:32px}
-.types .li{grid-template-columns:minmax(80px,150px) 78px minmax(0,420px);gap:12px;height:34px}
 .lan .li{grid-template-columns:32px minmax(0,1.2fr) minmax(0,1fr) 104px 68px;gap:0 10px}
-.back .li{grid-template-columns:minmax(0,1.3fr) 124px minmax(0,1fr) 72px;gap:12px;height:34px}
-.back .li>:last-child{text-align:right}
 .sup .li{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 46px 36px;gap:12px}
 .errs .li{grid-template-columns:32px minmax(0,1fr) 64px 112px;gap:0 8px}
 .prog{height:4px;border-radius:2px;background:var(--line);overflow:hidden}.prog i{display:block;height:100%;width:0;background:var(--brass)}
-.types i{display:block;height:8px;background:var(--trace);opacity:.55;min-width:2px}
 .pane{background:var(--pane);border-left:1px solid var(--line);display:flex;flex-direction:column;min-width:0;min-height:0;overflow:auto}
 .insp{padding:20px 22px 0;gap:14px}
 .insp>*{flex:none}
@@ -118,10 +113,7 @@ svg text{font-size:11px;fill:var(--ink2)}
 .opt{display:grid;grid-template-columns:16px minmax(0,1fr);gap:1px 10px;align-items:center}
 .opt span:last-child{grid-column:2;color:var(--ink2)}
 
-/* forms, covered pages and recorded steps */
-.form{display:grid;gap:8px}
-.fld{display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;gap:10px}
-.fld span{color:var(--ink2)}
+/* pasted text and covered pages */
 textarea{font:12px/1.5 "Cascadia Mono",Consolas,monospace;color:inherit;background:var(--btn);border:1px solid var(--btnline);border-radius:4px;padding:9px 11px;resize:none;height:min(34vh,240px);width:100%;user-select:text;cursor:text}
 textarea.short{font:inherit;height:64px}
 .start{display:grid;gap:14px;align-content:start;max-width:680px;padding:26px}
@@ -132,10 +124,6 @@ textarea.short{font:inherit;height:64px}
 .sheet button{all:unset;position:absolute;background:#000;outline:1px solid #888;cursor:pointer}
 .sheet button:hover{outline:2px solid var(--brass)}.sheet button:focus-visible{outline:2px solid var(--brass)}
 .sheet i{position:absolute;background:rgb(0 0 0/.55);outline:1px solid var(--brass);pointer-events:none}
-.shot{position:relative}
-.shot u{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border:3px solid #d63c30;border-radius:50%;box-shadow:0 0 0 1.5px #fff;pointer-events:none}
-.steps .li{grid-template-columns:34px minmax(0,1fr)}
-.split.wide{grid-template-columns:minmax(220px,340px) minmax(0,1fr)}
 
 .settings{height:100%;overflow:auto;padding:20px 26px 26px}
 .settings h2{font:600 15px/1.3 "Segoe UI Variable Display","Segoe UI",sans-serif;margin:24px 0 6px}

@@ -2,9 +2,6 @@ using System.Drawing;
 using System.IO.Compression;
 using System.Text;
 using Toolbox.Core.Redaction;
-using Toolbox.Core.Snapshots;
-using Toolbox.Core.Steps;
-using Microsoft.Win32;
 
 namespace Toolbox.Core.Tests;
 
@@ -78,59 +75,5 @@ public class DocumentTests
         Assert.DoesNotContain("Ali", Read("docProps/core.xml"));
         Assert.Contains("eski ş", Read("word/document.xml"));
         Assert.Equal(4, clean.Entries.Count);
-    }
-
-    [Fact]
-    public void Compares_two_moments_of_the_registry()
-    {
-        var name = @"Software\MihenkTest-" + Guid.NewGuid().ToString("N");
-        try
-        {
-            using var key = Registry.CurrentUser.CreateSubKey(name);
-            key.SetValue("Stays", 1); key.SetValue("Changes", new string('a', 500)); key.SetValue("Goes", "x");
-            // Only this branch is compared, so a busy computer cannot disturb the test.
-            Snapshot Take() { var s = Recorder.Take("user", "t", _ => { }, default); return s with { Values = new(s.Values.Where(v => v.Key.Contains(name)).ToDictionary(), StringComparer.OrdinalIgnoreCase) }; }
-            var before = Take();
-            key.SetValue("Changes", new string('a', 499) + "b"); key.DeleteValue("Goes"); key.CreateSubKey("New").Dispose();
-            using var dir = new TempDir();
-            var store = new SnapshotStore(dir.Path);
-            var id = store.Save(before).Id;
-            Assert.Equal(["Changed Changes", "Removed Goes", "Added "], Recorder.Compare(store.Load(id), Take()).Select(c => $"{c.Kind} {c.Path.Split('\\')[^1]}"));
-            store.Export(id, dir["out"]);
-            Assert.NotEqual(id, store.Import(dir["out"]).Id);
-            Assert.Equal(2, store.List().Count);
-            store.Delete(id);
-            Assert.Single(store.List());
-            Assert.Throws<ArgumentException>(() => store.Load(@"..\..\x"));
-        }
-        finally { Registry.CurrentUser.DeleteSubKeyTree(name, false); }
-    }
-
-    [Fact]
-    public void Compares_policy_reports_by_name_not_by_order()
-    {
-        using var dir = new TempDir();
-        static string Report(params string[] p) => "<Rsop xmlns=\"r\"><ReadTime>" + Guid.NewGuid() + "</ReadTime>" + string.Concat(p.Select(x => $"<Policy><Name>{x.Split('=')[0]}</Name><State>{x.Split('=')[1]}</State></Policy>")) + "</Rsop>";
-        File.WriteAllText(dir["a.xml"], Report("One=Enabled", "Two=Enabled"));
-        File.WriteAllText(dir["b.xml"], Report("Two=Disabled", "One=Enabled"));
-        var change = Assert.Single(Recorder.Compare(Recorder.FromPolicyReport(dir["a.xml"]), Recorder.FromPolicyReport(dir["b.xml"])));
-        Assert.Equal((@"Rsop\Policy [Two]\State", "Enabled", "Disabled"), (change.Path, change.Before, change.After));
-        File.WriteAllText(dir["c.xml"], "<x/>");
-        Assert.Throws<InvalidDataException>(() => Recorder.FromPolicyReport(dir["c.xml"]));
-    }
-
-    [Fact]
-    public void Writes_guides_with_escaped_text_and_covered_pictures()
-    {
-        using var page = Page("Password");
-        var done = StepRecorder.Finish(Pictures.Png(page), .5, .5, [new(0, 0, .2, .3)]);
-        using (var shown = new Bitmap(new MemoryStream(done))) Assert.Equal(Color.Black.ToArgb(), shown.GetPixel(30, 30).ToArgb());
-        var html = GuideWriter.Html("A <b>", "tr", [new("Click <Save>", done)]);
-        Assert.Contains("1. Click &lt;Save&gt;", html);
-        Assert.DoesNotContain("<b>", html);
-        using var dir = new TempDir();
-        GuideWriter.Markdown(dir["my guide.md"], "T", [new("a_b", done)]);
-        Assert.Contains("1. a\\_b", File.ReadAllText(dir["my guide.md"]));
-        Assert.True(File.Exists(dir[@"my guide-images\01.png"]));
     }
 }

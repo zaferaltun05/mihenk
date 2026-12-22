@@ -27,7 +27,6 @@ public sealed class DiskLensTests
             Assert.Single(report.DuplicateGroups);
             Assert.Equal(8192, report.DuplicateGroups[0].ReclaimableBytes);
             Assert.Equal(2, report.DuplicateGroups[0].Paths.Count);
-            Assert.Contains(report.ExtensionBreakdown, e => e.Extension == ".mp4" && e.FileCount == 2);
 
             string csv = DirectoryScanner.ToCsv(report);
             Assert.Contains("unique.pdf", csv);
