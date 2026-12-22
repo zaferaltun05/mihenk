@@ -204,6 +204,26 @@ public sealed class NetCheckTests
         Assert.Equal(CheckStatus.Fail, HttpTlsCheck.Combine(broken, broken, DiagnosticLanguage.En, packetTool: false).Status);
     }
 
+    [Fact]
+    public void Traceroute_SilentRoutersAreNotAWarning()
+    {
+        TracerouteCheck.Hop yes = new(IPAddress.Loopback, 3, false), no = default, end = new(IPAddress.Loopback, 9, true);
+        Assert.Equal((CheckStatus.Pass, 3), Pick(TracerouteCheck.Judge([yes, no, end, end], "h", DiagnosticLanguage.En)));
+        Assert.Equal((CheckStatus.Unknown, 2), Pick(TracerouteCheck.Judge([no, yes, no, no], "h", DiagnosticLanguage.En)));
+        Assert.Equal((CheckStatus.Fail, 0), Pick(TracerouteCheck.Judge([no, no], "h", DiagnosticLanguage.En)));
+        static (CheckStatus, int) Pick((CheckStatus Status, string, int Shown) r) => (r.Status, r.Shown);
+    }
+
+    [Fact]
+    public void PrivacyRedactor_MasksTheHomeIpv6Address()
+    {
+        var home = IPAddress.Parse("2001:db8:704:2c9e:1:2:3:4");
+        Assert.Equal("2001:db8:xxxx::xxxx", PrivacyRedactor.RedactOwnIp(home, true));
+        Assert.Equal(home.ToString(), PrivacyRedactor.RedactOwnIp(home, false));
+        Assert.Equal("192.168.x.x", PrivacyRedactor.RedactOwnIp(IPAddress.Parse("192.168.1.1"), true));
+        Assert.Equal(home.ToString(), PrivacyRedactor.RedactIp(home, true));
+    }
+
     private static CheckResult Make(string id, CheckStatus status) => new()
     {
         Id = id,

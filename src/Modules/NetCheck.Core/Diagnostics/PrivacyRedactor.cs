@@ -45,6 +45,19 @@ public static partial class PrivacyRedactor
         {
             return "fe80::xxxx";
         }
-        return str;
+        return SharesHomePrefix(ip) ? RedactOwnIp(ip, true) : str;
     }
+
+    /// <summary>For an address known to belong to the user. A global IPv6 address names the household, so only the provider part stays.</summary>
+    public static string RedactOwnIp(IPAddress ip, bool enabled)
+    {
+        if (!enabled || ip.AddressFamily != System.Net.Sockets.AddressFamily.InterNetworkV6 || ip.IsIPv6LinkLocal || ip.IsIPv6UniqueLocal) return RedactIp(ip, enabled);
+        var b = ip.GetAddressBytes();
+        return $"{b[0] << 8 | b[1]:x}:{b[2] << 8 | b[3]:x}:xxxx::xxxx";
+    }
+
+    private static bool SharesHomePrefix(IPAddress ip) =>
+        System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
+            .SelectMany(n => n.GetIPProperties().UnicastAddresses)
+            .Any(a => a.Address.AddressFamily == ip.AddressFamily && a.Address.GetAddressBytes().AsSpan(0, 6).SequenceEqual(ip.GetAddressBytes().AsSpan(0, 6)));
 }

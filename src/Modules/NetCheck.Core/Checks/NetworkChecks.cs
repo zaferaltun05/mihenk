@@ -218,6 +218,9 @@ public static class PacketTool
 
 public sealed class DnsCheck : ICheck
 {
+    /// <summary>A name that is not in any cache is asked from server to server; a few hundred milliseconds are normal for that.</summary>
+    private const double SlowMs = 500;
+
     public string Id => "dns";
 
     public async Task<CheckResult> RunAsync(DiagnosticOptions options, DiagnosticContext context, CancellationToken ct)
@@ -275,7 +278,7 @@ public sealed class DnsCheck : ICheck
         string? cause = null;
         string? action = null;
 
-        if (sysOk && sysMs <= 250)
+        if (sysOk && sysMs <= SlowMs)
         {
             status = CheckStatus.Pass;
             summary = lang == DiagnosticLanguage.Tr
@@ -457,48 +460,19 @@ public sealed class TracerouteCheck : ICheck
             };
         }
 
-        var details = new List<CheckDetail>();
-        var buffer = new byte[32];
-        bool reached = false;
-        int hopCount = 0;
-
-        using var ping = new Ping();
-        for (int ttl = 1; ttl <= options.MaxHops; ttl++)
+        bool tr = lang == DiagnosticLanguage.Tr;
+        IPAddress target;
+        try { target = (await Dns.GetHostAddressesAsync(options.TargetHost, ct))[0]; } // one address for the whole way, a name can lead to several
+        catch (SocketException e)
         {
-            ct.ThrowIfCancellationRequested();
-            hopCount = ttl;
-            try
-            {
-                var reply = await ping.SendPingAsync(options.TargetHost, 1200, buffer, new PingOptions(ttl, true));
-                if (reply.Status is IPStatus.TtlExpired or IPStatus.Success)
-                {
-                    string addr = reply.Address is not null
-                        ? PrivacyRedactor.RedactIp(reply.Address, options.RedactSensitive)
-                        : "*";
-                    details.Add(new CheckDetail($"Hop {ttl:D2}", $"{addr}  ({reply.RoundtripTime} ms)"));
-                    if (reply.Status == IPStatus.Success)
-                    {
-                        reached = true;
-                        break;
-                    }
-                }
-                else
-                {
-                    details.Add(new CheckDetail($"Hop {ttl:D2}", "* (timeout)"));
-                }
-            }
-            catch
-            {
-                details.Add(new CheckDetail($"Hop {ttl:D2}", "* (error)"));
-                break;
-            }
+            return new CheckResult { Id = Id, Name = Strings.Get("check.traceroute.name", lang), Status = CheckStatus.Fail, Summary = tr ? "Hedefin adresi bulunamadı" : "The address of the target was not found", DurationMs = Math.Round(sw.Elapsed.TotalMilliseconds, 1), Details = [new(tr ? "Hata" : "Error", e.Message)] };
         }
 
+        // All distances at once: one after the other, silent routers alone would take over half a minute.
+        var hops = await Task.WhenAll(Enumerable.Range(1, options.MaxHops).Select(ttl => ProbeAsync(target, ttl, ct)));
+        ct.ThrowIfCancellationRequested();
         sw.Stop();
-        var status = reached ? CheckStatus.Pass : (details.Any(d => !d.Value.StartsWith('*')) ? CheckStatus.Warn : CheckStatus.Fail);
-        string summary = reached
-            ? (lang == DiagnosticLanguage.Tr ? $"{options.TargetHost} hedefine {hopCount} atlamada ulaşıldı" : $"Reached {options.TargetHost} in {hopCount} hops")
-            : (lang == DiagnosticLanguage.Tr ? $"{hopCount} atlama izlendi ancak hedefe ulaşılamadı" : $"Traced {hopCount} hops without final reply");
+        var (status, summary, shown) = Judge(hops, options.TargetHost, lang);
 
         return new CheckResult
         {
@@ -507,9 +481,48 @@ public sealed class TracerouteCheck : ICheck
             Status = status,
             Summary = summary,
             DurationMs = Math.Round(sw.Elapsed.TotalMilliseconds, 1),
-            Details = details,
-            Metrics = new Dictionary<string, object?> { ["hops"] = hopCount, ["reached"] = reached }
+            Details = [.. hops.Take(shown).Select((h, n) => new CheckDetail($"{(tr ? "Durak" : "Hop")} {n + 1}", h.Address is null
+                ? (tr ? "yanıt vermiyor" : "does not answer")
+                : $"{(n == 0 ? PrivacyRedactor.RedactOwnIp(h.Address, options.RedactSensitive) : PrivacyRedactor.RedactIp(h.Address, options.RedactSensitive))}, {(h.Ms < 1 ? (tr ? "1 ms'den az" : "under 1 ms") : $"{Math.Round(h.Ms)} ms")}"))],
+            Metrics = new Dictionary<string, object?> { ["hops"] = shown, ["reached"] = hops.Any(h => h.IsTarget) }
         };
+    }
+
+    public readonly record struct Hop(IPAddress? Address, double Ms, bool IsTarget);
+
+    /// <summary>Routers may stay silent and still pass everything on, so silence alone is never a warning.</summary>
+    public static (CheckStatus Status, string Summary, int Shown) Judge(IReadOnlyList<Hop> hops, string host, DiagnosticLanguage lang)
+    {
+        bool tr = lang == DiagnosticLanguage.Tr;
+        for (int i = 0; i < hops.Count; i++)
+            if (hops[i].IsTarget) return (CheckStatus.Pass, tr ? $"{host} hedefine {i + 1} durakta ulaşıldı" : $"Reached {host} in {i + 1} hops", i + 1);
+        int last = hops.Count;
+        while (last > 0 && hops[last - 1].Address is null) last--;
+        return last == 0
+            ? (CheckStatus.Fail, tr ? "Hiçbir durak yanıt vermedi" : "No hop answered", 0)
+            : (CheckStatus.Unknown, tr ? $"{last} durak izlendi, sonrası yanıt vermiyor. Tek başına sorun değildir." : $"Followed {last} hops, the rest does not answer. That alone is not a problem.", last);
+    }
+
+    private static async Task<Hop> ProbeAsync(IPAddress target, int ttl, CancellationToken ct)
+    {
+        IPAddress? address = null;
+        double best = double.MaxValue;
+        bool isTarget = false;
+        for (int attempt = 0; attempt < 2 && !ct.IsCancellationRequested; attempt++)
+        {
+            try
+            {
+                using var ping = new Ping();
+                var clock = Stopwatch.StartNew(); // Windows reports no time for routers on the way
+                var reply = await ping.SendPingAsync(target, 1500, new byte[32], new PingOptions(ttl, true));
+                double ms = clock.Elapsed.TotalMilliseconds;
+                if (reply.Status is not (IPStatus.TtlExpired or IPStatus.TimeExceeded or IPStatus.Success)) continue;
+                if (ms < best) (address, best) = (reply.Address, ms);
+                isTarget |= reply.Status == IPStatus.Success;
+            }
+            catch (PingException) { }
+        }
+        return new(address, best, isTarget);
     }
 }
 

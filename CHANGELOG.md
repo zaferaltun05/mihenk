@@ -8,6 +8,7 @@ Eight new tools, and two new sections: Network (moved out of Internet) and Secur
 - Network, IP settings: saved settings per place. When the router does not answer, the earlier settings come back.
 - Network, IP plan: networks, VLANs and fixed addresses with overlaps, next free address, splitting and CSV.
 - Network test: starts with google.com. When an HTTPS connection breaks off, it tries once more over IPv4 before calling the site unreachable, and says so when GoodbyeDPI is running.
+- Route trace: real times for every hop, up to 30 hops in a few seconds, and silent routers no longer raise a warning. The IPv6 address of your home is masked in the test and its report.
 - Files, Cover a document: covers parts of a PDF or picture and writes a copy without text layer or details. Windows text recognition suggests mail addresses, IBANs, card, ID and phone numbers. Removes the author details of Office files.
 - Support, Record steps: a picture and a sentence for every click, saved as HTML, PDF or Markdown.
 - Support, Compare: shows which Windows settings changed between two moments or two computers, and compares two gpresult reports.

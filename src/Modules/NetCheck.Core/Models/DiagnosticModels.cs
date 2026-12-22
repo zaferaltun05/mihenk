@@ -21,7 +21,7 @@ public sealed record DiagnosticOptions
     public int TcpPort { get; init; } = 443;
     public int TimeoutMs { get; init; } = 3000;
     public int PingCount { get; init; } = 4;
-    public int MaxHops { get; init; } = 15;
+    public int MaxHops { get; init; } = 30;
     public bool QuickMode { get; init; } = false;
     public bool RedactSensitive { get; init; } = false;
     public DiagnosticLanguage Language { get; init; } = DiagnosticLanguage.En;
