@@ -83,7 +83,7 @@ async function rules(root, tools) {
   const load = async () => {
     [all, off] = await Promise.all([call('firewall.list'), call('firewall.off')]);
     warning.hidden = !off.length;
-    warning.replaceChildren(el('span.bad', L(`Windows Güvenlik Duvarı şu an kapalı (${off.map(k => PROFILE[k]).join(', ')}). Buradaki kurallar ve engeller işlemiyor.`, `Windows Firewall is off right now (${off.map(k => PROFILE[k]).join(', ')}). The rules and blocks here have no effect.`)), btn(L('Windows ayarını aç', 'Open Windows settings'), () => call('health.open', { page: 'firewall' })));
+    warning.replaceChildren(el('span.bad', { style: 'white-space:normal' }, L(`Windows Güvenlik Duvarı şu an kapalı (${off.map(k => PROFILE[k]).join(', ')}). Buradaki kurallar ve engeller işlemiyor.`, `Windows Firewall is off right now (${off.map(k => PROFILE[k]).join(', ')}). The rules and blocks here have no effect.`)), btn(L('Windows ayarını aç', 'Open Windows settings'), () => call('health.open', { page: 'firewall' })));
     if (root.isConnected) { bar(); show(Math.max(0, list.index)); }
   };
   bar();
