@@ -8,7 +8,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>Mihenk</AssemblyName>
     <RootNamespace>Mihenk.App</RootNamespace>
-    <Version>0.4.0</Version>
+    <Version>0.4.1</Version>
     <Product>Mihenk</Product>
     <Authors>Zafer Sezer Altun</Authors>
     <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>

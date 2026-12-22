@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.4.1] - 2026-12-22
 - Removing the details of Office files also works when the parts inside have unusual names, and says so when details could not be found.
 
 ## [0.4.0] - 2026-12-22
