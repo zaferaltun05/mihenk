@@ -82,6 +82,12 @@ public sealed class LogLensTests
             Assert.Single(tailed);
             Assert.Equal(LogLevel.Error, tailed[0].Level);
             Assert.Equal(6501, tailed[0].LineNumber);
+
+            // A line that is still being written comes later, in one piece
+            File.AppendAllText(tmp, "2026-12-21 12:02:00 [WARN] half");
+            Assert.Empty(idx.ReadAppendedTail(6501));
+            File.AppendAllText(tmp, " done\n");
+            Assert.Equal("2026-12-21 12:02:00 [WARN] half done", Assert.Single(idx.ReadAppendedTail(6501)).Text);
         }
         finally
         {

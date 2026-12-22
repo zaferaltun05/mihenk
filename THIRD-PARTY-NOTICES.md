@@ -10,6 +10,7 @@ contain the following components:
 | SQLitePCLRaw (core, provider, bundle) | Apache-2.0 | https://github.com/ericsink/SQLitePCL.raw |
 | SQLite (`e_sqlite3` native library) | Public domain | https://sqlite.org/copyright.html |
 | System.Management | MIT | https://github.com/dotnet/runtime |
+| Maker list for network addresses | Public IEEE registry data | https://standards-oui.ieee.org/ |
 | Microsoft.Web.WebView2 SDK | BSD-3-Clause | https://www.nuget.org/packages/Microsoft.Web.WebView2 |
 
 The Microsoft Edge WebView2 Runtime is not redistributed: it is part of Windows 10/11

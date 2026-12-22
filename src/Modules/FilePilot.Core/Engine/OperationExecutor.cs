@@ -49,7 +49,7 @@ public sealed class OperationExecutor
                 string? destDir = Path.GetDirectoryName(item.DestinationPath);
                 if (!string.IsNullOrEmpty(destDir)) CreateFolder(destDir, journal);
 
-                if (File.Exists(item.DestinationPath))
+                if (File.Exists(item.DestinationPath) && !SameFile(item.SourcePath, item.DestinationPath))
                 {
                     entry.Status = MoveStatus.Failed;
                     journal.Errors.Add($"Skipped (target already exists): {item.DestinationRelative}");
@@ -74,6 +74,9 @@ public sealed class OperationExecutor
         return journal;
     }
 
+    /// <summary>Only the letter case differs: for Windows both names are the same file.</summary>
+    private static bool SameFile(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
     public ExecutionJournal Undo(string batchId)
     {
         string path = Path.Combine(_journalDir, $"{batchId}.json");
@@ -93,7 +96,7 @@ public sealed class OperationExecutor
 
             try
             {
-                bool srcExists = File.Exists(m.SourcePath);
+                bool srcExists = File.Exists(m.SourcePath) && !SameFile(m.SourcePath, m.DestinationPath);
                 bool dstExists = File.Exists(m.DestinationPath);
 
                 if (m.Status == MoveStatus.Pending)

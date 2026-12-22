@@ -296,4 +296,41 @@ public sealed class FilePilotTests
         }
         finally { Directory.Delete(work, true); Directory.Delete(journal, true); }
     }
+
+    [Theory]
+    [InlineData("slug", "calisma-saatleri-ii")]
+    [InlineData("lower", "çalışma saatleri ii")]
+    [InlineData("upper", "ÇALIŞMA SAATLERI İI")]
+    public void ChangeCase_HandlesTurkishLetters(string style, string expected)
+    {
+        string dir = Directory.CreateTempSubdirectory("fp-case").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "Çalışma Saatleri İI.txt"), "x");
+            var item = Assert.Single(RuleEngine.BuildPlan(dir, [new() { Type = RuleType.ChangeCase, Param1 = style }]).Items);
+            Assert.Equal(expected + ".txt", item.DestinationRelative);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void ChangeCase_RenamesWhenOnlyTheLettersDiffer_AndUndoes()
+    {
+        string dir = Directory.CreateTempSubdirectory("fp-case").FullName, journals = Directory.CreateTempSubdirectory("fp-journal").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "photo.JPG"), "x");
+            string Name() => Path.GetFileName(Assert.Single(Directory.GetFiles(dir)));
+            var plan = RuleEngine.BuildPlan(dir.Replace('\\', '/'), [new() { Type = RuleType.ChangeCase, Param1 = "upper" }]);
+            Assert.Equal((1, 0), (plan.ReadyCount, plan.ConflictCount));
+
+            var exec = new OperationExecutor(journals);
+            var done = exec.Execute(plan);
+            Assert.Empty(done.Errors);
+            Assert.Equal("PHOTO.JPG", Name());
+            Assert.True(exec.Undo(done.BatchId).Undone);
+            Assert.Equal("photo.JPG", Name());
+        }
+        finally { Directory.Delete(dir, true); Directory.Delete(journals, true); }
+    }
 }

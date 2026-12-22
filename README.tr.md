@@ -4,6 +4,8 @@
 
 İnternetini, bilgisayarının sağlığını, diskini ve dosyalarını kontrol eden, yardım isterken gereken bilgileri hazırlayan tek bir Windows programı. English: [README.md](README.md)
 
+**[Son sürümü indir](https://github.com/zaferaltun05/mihenk/releases/latest)**, Windows 10 veya 11 için, kurulum gerekmez.
+
 ![Kontroller](docs/screenshots/checks-dark.png)
 
 Adı, altının gerçek olup olmadığını gösteren mihenk taşından gelir.
@@ -13,14 +15,16 @@ Adı, altının gerçek olup olmadığını gösteren mihenk taşından gelir.
 | Bölüm | İçinde ne var |
 |---|---|
 | Kontroller | Disk alanı ve sağlığı, geçici dosyalar, yüklenemeyen güncellemeler, sürücüler, başlangıç programları, hizmetler, hatalar ve pil tek listede, her biri için ne yapılacağıyla; başlangıç yönetimi; açıklamalı hatalar; ilerlemesi ve sonucu görünen beş onarım |
-| İnternet | Sürekli ölçüm, kesinti geçmişi, sağlayıcına gösterebileceğin PDF rapor, adım adım ağ testi |
+| İnternet | Sürekli ölçüm, kesinti geçmişi, sağlayıcına gösterebileceğin PDF rapor, adım adım ağ testi; ağındaki cihazlar adı, üreticisi ve türüyle, yeni gelenler işaretli; hangi portu hangi program kullanıyor |
 | Disk | Neyin yer kapladığını gösteren harita, büyük dosyalar, aynı dosyanın kopyaları, dosya türleri, boyuta göre yüklü programlar |
-| Dosya düzenleyici | Dosyaları klasörlere ayırma ya da yeniden adlandırma; önizlemeli ve geri alınabilir |
-| Destek | Kişisel bilgileri gizlenmiş destek paketi; Windows kayıtları ve çok büyük günlük dosyaları için okuyucu |
+| Dosyalar | Dosyaları klasörlere ayırma ya da yeniden adlandırma; önizlemeli ve geri alınabilir. Bir klasörü yedeğiyle karşılaştırma, istersen içeriğine kadar |
+| Destek | Kişisel bilgileri gizlenmiş destek paketi; Windows kayıtları ve çok büyük günlük dosyaları için okuyucu, dosya yazılırken canlı izleyebilir |
 
 Türkçe ve İngilizce, açık ve koyu görünüm.
 
 ![İnternet](docs/screenshots/internet-light.png)
+
+![Ağdaki cihazlar, uydurma veriler](docs/screenshots/devices.png)
 
 ![Disk haritası](docs/screenshots/disk-map.png)
 
@@ -29,6 +33,9 @@ Türkçe ve İngilizce, açık ve koyu görünüm.
 - Kontroller yalnızca okur. Onarımlar sen onaylayınca başlar, çalışacak komut ya da işlem önce gösterilir.
 - Dosyalar yalnızca Geri Dönüşüm Kutusu'na silinir. Tek istisna geçici dosya temizliğidir: TEMP klasöründeki 24 saatten eski dosyaları kalıcı olarak siler.
 - Düzenleyici, dosyalara dokunmadan önce her değişikliği gösterir ve sonradan geri alabilir.
+- Yedek kontrolü yalnızca okur. Hiçbir şey kopyalamaz, değiştirmez veya silmez.
+- Cihaz listesi yalnızca kendi ağına, sen açtığında sorar. Ek sürücü kullanmaz, dışarı bir şey göndermez.
+- Portu kullanan programı kapatmak, onayından sonra yalnızca gösterilen işlemi sonlandırır. Windows bileşenlerine ve hizmetlerine dokunmaz.
 - Program kaldırma, programın kendi kaldırıcısını açar. Mihenk program dosyası ya da kayıt defteri girdisi silmez.
 - Mihenk yönetici yetkisi olmadan çalışır. Windows her işlem için ayrı izin ister, bkz. [docs/ELEVATION.md](docs/ELEVATION.md).
 - Kayıt defteri temizleyici, RAM hızlandırıcı ve sürücü güncelleyici bilerek yok.

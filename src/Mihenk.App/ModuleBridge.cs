@@ -34,7 +34,7 @@ namespace Mihenk.App;
 /// Serves every module except the internet monitor, which keeps its own dispatcher. Same envelope as
 /// BridgeDispatcher. Runs off the UI thread; only dialogs and the clipboard go through the form.
 /// </summary>
-internal sealed class ModuleBridge
+internal sealed partial class ModuleBridge
 {
     private static readonly JsonSerializerOptions Json = new()
     {
@@ -68,6 +68,7 @@ internal sealed class ModuleBridge
         _send = send;
         _battery = new HistoryStore(Path.Combine(paths.DataDir, "battery-history.jsonl"));
         _files = new OperationExecutor(Path.Combine(paths.DataDir, "file-journals"));
+        _devices = new LanRadar.Core.Memory(Path.Combine(paths.DataDir, "devices.json"));
     }
 
     /// <summary>Returns false when the method belongs to another dispatcher.</summary>
@@ -79,7 +80,7 @@ internal sealed class ModuleBridge
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
             var method = Str(root, "method") ?? "";
-            if (method.Split('.')[0] is not ("dialog" or "health" or "battery" or "net" or "disk" or "files" or "kit" or "log")) return false;
+            if (method.Split('.')[0] is not ("dialog" or "health" or "battery" or "net" or "disk" or "files" or "kit" or "log" or "lan" or "port" or "backup")) return false;
             id = Str(root, "id");
             var p = root.TryGetProperty("params", out var pp) ? pp : default;
             var result = await InvokeAsync(method, p).ConfigureAwait(false);
@@ -119,6 +120,18 @@ internal sealed class ModuleBridge
         "net.export" => _netReport is null ? new { saved = false } : await SaveAsync($"mihenk-ag-{DateTime.Now:yyyyMMdd-HHmm}.html", "HTML (*.html)|*.html",
             f => File.WriteAllText(f, ReportExporter.ToHtml(_netReport), Encoding.UTF8)),
 
+        "lan.scan" => await ScanDevicesAsync(Str(p, "adapter")),
+        "lan.cancel" => Cancel(_lanCts),
+        "lan.label" => LabelDevice(Str(p, "mac") ?? "", Str(p, "label")),
+        "lan.forget" => ForgetDevice(Str(p, "mac") ?? ""),
+        "lan.open" => OpenDevice(Str(p, "mac") ?? ""),
+        "port.list" => ReadPorts(),
+        "port.close" => ClosePortOwner(p.GetProperty("pid").GetInt32()),
+
+        "backup.run" => CompareBackup(p),
+        "backup.cancel" => Cancel(_backupCts),
+        "backup.export" => await ExportBackupAsync(p),
+
         "disk.drives" => DriveInfo.GetDrives().Where(d => d.IsReady && d.DriveType is DriveType.Fixed or DriveType.Removable && d.IsReady)
             .Select(d => new { name = d.Name, label = d.VolumeLabel, totalBytes = d.TotalSize, freeBytes = d.AvailableFreeSpace }).ToList(),
         "disk.scan" => ScanDisk(p),
@@ -131,7 +144,7 @@ internal sealed class ModuleBridge
         "disk.programs" => _programs = ReadPrograms(),
         "disk.uninstall" => Uninstall(Str(p, "id") ?? ""),
 
-        "files.preview" => _plan = RuleEngine.BuildPlan(Str(p, "folder") ?? "", p.GetProperty("rules").Deserialize<List<FileRule>>(Json) ?? [], Flag(p, "includeSubfolders")),
+        "files.preview" => _plan = PreviewFiles(p),
         "files.apply" => ApplyPlan(),
         "files.history" => _files.ListJournals(),
         "files.undo" => _files.Undo(Str(p, "batchId") ?? ""),
@@ -145,6 +158,7 @@ internal sealed class ModuleBridge
         "log.crashOpen" => CrashLog.Open(),
         "log.open" => OpenLog(Str(p, "path") ?? ""),
         "log.page" => new { lines = _log is null ? [] : _log.ReadPage(Math.Max(1, p.GetProperty("startLine").GetInt64()), 200, Str(p, "query"), Flag(p, "regex"), Level(p)) },
+        "log.tail" => new { lines = _log is null ? [] : _log.ReadAppendedTail(p.GetProperty("lastLine").GetInt64()) },
         "log.windows" => WindowsEvents(Str(p, "channel") == "Application" ? "Application" : "System"),
         "log.export" => _log is null ? new { saved = false } : await SaveAsync($"mihenk-log-{DateTime.Now:yyyyMMdd}.log", "Log (*.log)|*.log",
             f => _log.ExportFilteredStream(f, Str(p, "query"), Flag(p, "regex"), Level(p))),
@@ -326,6 +340,13 @@ internal sealed class ModuleBridge
     }
 
     // ---- file organizer ------------------------------------------------------------------------
+
+    private static DryRunPlan PreviewFiles(JsonElement p)
+    {
+        var rules = p.GetProperty("rules").Deserialize<List<FileRule>>(Json) ?? [];
+        foreach (var r in rules.Where(r => r.Type == RuleType.RegexReplace)) _ = new System.Text.RegularExpressions.Regex(r.Param1); // a broken pattern is reported, not skipped
+        return RuleEngine.BuildPlan(Str(p, "folder") ?? "", rules, Flag(p, "includeSubfolders"));
+    }
 
     private ExecutionJournal ApplyPlan()
     {

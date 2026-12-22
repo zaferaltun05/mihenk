@@ -10,6 +10,9 @@
     <Project Path="src/Modules/InternetEvidence.Core/InternetEvidence.Core.csproj" />
     <Project Path="src/Modules/LogLens.Core/LogLens.Core.csproj" />
     <Project Path="src/Modules/NetCheck.Core/NetCheck.Core.csproj" />
+    <Project Path="src/Modules/LanRadar.Core/LanRadar.Core.csproj" />
+    <Project Path="src/Modules/PortFinder.Core/PortFinder.Core.csproj" />
+    <Project Path="src/Modules/BackupCheck.Core/BackupCheck.Core.csproj" />
     <Project Path="src/Modules/WinDoctor.Core/WinDoctor.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
@@ -20,6 +23,9 @@
     <Project Path="tests/InternetEvidence.Core.Tests/InternetEvidence.Core.Tests.csproj" />
     <Project Path="tests/LogLens.Core.Tests/LogLens.Core.Tests.csproj" />
     <Project Path="tests/NetCheck.Core.Tests/NetCheck.Core.Tests.csproj" />
+    <Project Path="tests/LanRadar.Core.Tests/LanRadar.Core.Tests.csproj" />
+    <Project Path="tests/PortFinder.Core.Tests/PortFinder.Core.Tests.csproj" />
+    <Project Path="tests/BackupCheck.Core.Tests/BackupCheck.Core.Tests.csproj" />
     <Project Path="tests/WinDoctor.Core.Tests/WinDoctor.Core.Tests.csproj" />
   </Folder>
 </Solution>

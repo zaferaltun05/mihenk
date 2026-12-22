@@ -42,7 +42,7 @@ async function actions(root, tools) {
 const stamp = l => { const d = new Date((l.timestamp ?? '').replace(' ', 'T')); return !l.timestamp ? num(l.lineNumber) : isNaN(d) ? l.timestamp : `${day(d)} ${time(d)}`; };
 let channel = 'System', file = null, query = '', level = '';
 async function logs(root, tools) {
-  let all = [], stack = [1], timer;
+  let all = [], stack = [1], timer, live = null, lastLine = 0;
   const q = el('input', { type: 'text', value: query, placeholder: L('Ara', 'Search'), 'aria-label': L('Ara', 'Search'), spellcheck: false, oninput: () => { clearTimeout(timer); timer = setTimeout(() => { query = q.value; stack = [1]; show().catch(fail); }, 250); } });
   const lv = el('select', { 'aria-label': L('Düzey', 'Level'), onchange: e => { level = e.target.value; stack = [1]; show().catch(fail); } }, [['', L('Hepsi', 'All')], ['error', L('Hatalar', 'Errors')], ['warn', L('Uyarılar', 'Warnings')], ['info', L('Bilgiler', 'Info')]].map(([value, t]) => el('option', { value, selected: value === level }, t)));
   const prev = btn(L('Önceki', 'Previous'), () => { stack.pop(); return show(); }), next = btn(L('Sonraki', 'Next'), () => { stack.push(all.at(-1).lineNumber + 1); return show(); });
@@ -53,14 +53,35 @@ async function logs(root, tools) {
     detail: l => !l ? [] : [el('h1', WORD[l.level]), facts([l.timestamp && [L('Zaman', 'Time'), l.timestamp], file && [L('Satır', 'Line'), num(l.lineNumber)]]), el('pre', l.text)],
   });
   async function show() {
+    if (live) { const seen = all.filter(fits); return list.set(seen, seen.length - 1); }
     if (file) { all = (await call('log.page', { startLine: stack.at(-1), query, level })).lines; next.hidden = all.length < 200; prev.hidden = stack.length < 2; return list.set(all); }
     prev.hidden = next.hidden = true;
     const s = query.toLocaleLowerCase();
     list.set(all.filter(l => (!level || l.level === level) && l.text.toLocaleLowerCase().includes(s)));
   }
-  async function windows(c) { file = null; channel = c; bar(); all = (await call('log.windows', { channel })).lines; if (root.isConnected) await show(); }
-  async function open() { const p = await call('dialog.log'); if (!p) return; const r = await call('log.open', { path: p }); file = p; stack = [1]; bar(); await show(); toast(L(`${num(r.summary.totalLines)} satır, ${num(r.summary.errorCount)} hata, ${num(r.summary.warnCount)} uyarı`, `${num(r.summary.totalLines)} lines, ${num(r.summary.errorCount)} errors, ${num(r.summary.warnCount)} warnings`)); }
-  const bar = () => tools([toggle(L('Sistem', 'System'), !file && channel === 'System', () => windows('System').catch(fail)), toggle(L('Uygulama', 'Application'), !file && channel === 'Application', () => windows('Application').catch(fail)), cmd('\uE8E5', L('Dosya aç', 'Open file'), open), file && cmd('\uE74E', L('Süzüleni kaydet', 'Save filtered'), () => save('log.export', { query, level })())]);
+  const fits = l => (!level || l.level === level) && l.text.toLocaleLowerCase().includes(query.toLocaleLowerCase());
+  /** Follows a log file while a program writes to it. */
+  async function follow(start) {
+    clearInterval(live); live = null;
+    const { summary } = await call('log.open', { path: file });
+    stack = [1];
+    if (!start) { bar(); return show(); }
+    lastLine = summary.totalLines;
+    all = (await call('log.page', { startLine: Math.max(1, lastLine - 199) })).lines;
+    let busy = false;
+    const draw = () => { const seen = all.filter(fits); prev.hidden = next.hidden = true; list.set(seen, seen.length - 1); };
+    live = setInterval(async () => {
+      if (!root.isConnected) return clearInterval(live);
+      if (busy) return;
+      busy = true;
+      try { const { lines } = await call('log.tail', { lastLine }); if (lines.length && live) { lastLine = lines.at(-1).lineNumber; all = [...all, ...lines].slice(-1000); draw(); } } catch (e) { clearInterval(live); live = null; bar(); fail(e); } finally { busy = false; }
+    }, 1000);
+    bar(); draw();
+  }
+  async function windows(c) { clearInterval(live); live = null; file = null; channel = c; bar(); all = (await call('log.windows', { channel })).lines; if (root.isConnected) await show(); }
+  async function open() { const p = await call('dialog.log'); if (!p) return; clearInterval(live); live = null; const r = await call('log.open', { path: p }); file = p; stack = [1]; bar(); await show(); toast(L(`${num(r.summary.totalLines)} satır, ${num(r.summary.errorCount)} hata, ${num(r.summary.warnCount)} uyarı`, `${num(r.summary.totalLines)} lines, ${num(r.summary.errorCount)} errors, ${num(r.summary.warnCount)} warnings`)); }
+  const bar = () => tools([toggle(L('Sistem', 'System'), !file && channel === 'System', () => windows('System').catch(fail)), toggle(L('Uygulama', 'Application'), !file && channel === 'Application', () => windows('Application').catch(fail)), cmd('\uE8E5', L('Dosya aç', 'Open file'), open), file && toggle(L('Canlı izle', 'Follow'), live, () => follow(!live).catch(fail)), file && cmd('\uE74E', L('Süzüleni kaydet', 'Save filtered'), () => save('log.export', { query, level })())]);
   root.replaceChildren(list.el);
   if (file) { bar(); await show(); } else await windows(channel);
+  return () => clearInterval(live);
 }

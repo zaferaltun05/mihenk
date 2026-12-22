@@ -4,6 +4,8 @@
 
 One Windows program that checks your internet, PC health, disk and files, and prepares what you need when you ask for help. Türkçe: [README.tr.md](README.tr.md)
 
+**[Download the latest release](https://github.com/zaferaltun05/mihenk/releases/latest)** for Windows 10 or 11, no installation.
+
 ![Checks](docs/screenshots/checks-dark.png)
 
 *Mihenk* is Turkish for touchstone, the stone that shows whether gold is real.
@@ -13,14 +15,16 @@ One Windows program that checks your internet, PC health, disk and files, and pr
 | Section | What you get |
 |---|---|
 | Checks | Disk space and health, temporary files, failed updates, drivers, startup, services, errors and battery in one list, with what to do about each; a startup manager; errors explained; five repairs with progress and result |
-| Internet | Continuous measuring, outage history, a PDF report for your provider, a step-by-step network test |
+| Internet | Continuous measuring, outage history, a PDF report for your provider, a step-by-step network test; the devices on your network with name, maker and type, new ones marked; which program uses which port |
 | Disk | A map of what takes up space, largest files, copies of the same file, file types, installed programs by size |
-| File organizer | Sort files into folders or rename them, with preview and undo |
-| Support | A support bundle with personal details masked; a reader for Windows logs and very large log files |
+| Files | Sort files into folders or rename them, with preview and undo; compare a folder with its backup, byte by byte if you like |
+| Support | A support bundle with personal details masked; a reader for Windows logs and very large log files, which can follow a file while it is written |
 
 Turkish and English, light and dark.
 
 ![Internet](docs/screenshots/internet-light.png)
+
+![Devices on the network, made-up data](docs/screenshots/devices.png)
 
 ![Disk map](docs/screenshots/disk-map.png)
 
@@ -29,6 +33,9 @@ Turkish and English, light and dark.
 - Checks only read. A repair starts after you confirm it, and the exact command or action is shown first.
 - Files are deleted only to the Recycle Bin. The one exception is the temporary file cleanup, which permanently removes files older than 24 hours from your TEMP folder.
 - The organizer shows every change before it touches a file and can undo it afterwards.
+- The backup check only reads. It copies, changes and deletes nothing.
+- The device list asks only your own network, when you open it. It uses no driver and sends nothing out.
+- Closing the program behind a port ends exactly the process that was shown, after you confirm. Windows components and services are left alone.
 - Uninstalling opens the program's own uninstaller. Mihenk removes no program files or registry entries itself.
 - Mihenk runs without administrator rights. Windows asks for permission per action, see [docs/ELEVATION.md](docs/ELEVATION.md).
 - There is no registry cleaner, RAM booster or driver updater, on purpose.

@@ -11,6 +11,7 @@ public static class RuleEngine
 
     public static DryRunPlan BuildPlan(string rootFolder, IReadOnlyList<FileRule> rules, bool includeSubfolders = false)
     {
+        rootFolder = Path.GetFullPath(rootFolder); // one spelling for every path below
         if (!Directory.Exists(rootFolder))
             throw new DirectoryNotFoundException($"Folder not found: {rootFolder}");
 
@@ -58,10 +59,10 @@ public static class RuleEngine
                     case RuleType.ChangeCase:
                         name = (rule.Param1 ?? "lower").ToLowerInvariant() switch
                         {
-                            "upper" => name.ToUpperInvariant(),
+                            "upper" => name.Replace('ı', 'I').ToUpperInvariant(),
                             "title" => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(name.ToLowerInvariant()),
-                            "slug" => Regex.Replace(name.ToLowerInvariant(), @"[^a-z0-9]+", "-").Trim('-'),
-                            _ => name.ToLowerInvariant()
+                            "slug" => Regex.Replace(PlainLetters(name), @"[^a-z0-9]+", "-").Trim('-'),
+                            _ => name.Replace('İ', 'i').ToLowerInvariant()
                         };
                         break;
                     case RuleType.SequentialNumber:
@@ -111,7 +112,7 @@ public static class RuleEngine
                 status = PlanItemStatus.InvalidName;
                 reason = "Resulting filename is empty or contains invalid characters.";
             }
-            else if (string.Equals(src, dst, StringComparison.OrdinalIgnoreCase))
+            else if (string.Equals(src, dst, StringComparison.Ordinal))
             {
                 status = PlanItemStatus.Unchanged;
             }
@@ -166,4 +167,8 @@ public static class RuleEngine
         ".cs" or ".js" or ".ts" or ".py" or ".json" or ".xml" or ".html" or ".css" or ".sql" => "Code",
         _ => "Other"
     };
+
+    /// <summary>"Çalışma" becomes "calisma": letters keep their base form instead of turning into dashes.</summary>
+    private static string PlainLetters(string name) =>
+        string.Concat(name.Replace('ı', 'i').Normalize(System.Text.NormalizationForm.FormD).Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)).ToLowerInvariant();
 }

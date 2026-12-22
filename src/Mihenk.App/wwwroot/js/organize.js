@@ -1,9 +1,11 @@
 import { L, btn, call, confirm, dateTime, el, facts, foot, icon, line, num, pri, split, state, toast } from './core.js';
+import { backup } from './backup.js';
 
-export const views = () => [['now', L('Düzenle', 'Organize')], ['past', L('Geçmiş', 'History')]];
+export const views = () => [['now', L('Düzenle', 'Organize')], ['past', L('Geçmiş', 'History')], ['backup', L('Yedek kontrolü', 'Backup check')]];
 let folder = '', recipe = 'type', sub = false, own = { type: 'findReplace', param1: '', param2: '' };
 
 export function mount(root, view, tools) {
+  if (view === 'backup') return backup(root, tools);
   tools([]);
   return view === 'past' ? past(root) : now(root);
 }
@@ -19,11 +21,14 @@ function now(root) {
   const rule = el('div', { style: 'display:grid;gap:8px' }), out = el('div.left');
   const clear = text => out.replaceChildren(el('p.empty', text ?? L('Önizlemede her dosyanın yeni yerini görürsün. Sen uygulamadan hiçbir dosyaya dokunulmaz.', 'The preview shows where each file would go. No file is touched until you apply it.')));
   function rules() {
-    const T = { findReplace: L('Bul ve değiştir', 'Find and replace'), addPrefix: L('Başa ekle', 'Add before'), addSuffix: L('Sona ekle', 'Add after'), changeExtension: L('Uzantıyı değiştir', 'Change extension') };
+    const T = { findReplace: L('Bul ve değiştir', 'Find and replace'), addPrefix: L('Başa ekle', 'Add before'), addSuffix: L('Sona ekle', 'Add after'), changeExtension: L('Uzantıyı değiştir', 'Change extension'), changeCase: L('Harfleri düzelt', 'Change letters'), addDatePrefix: L('Başa tarih ekle', 'Add the date before'), regexReplace: L('Desenle değiştir (regex)', 'Replace by pattern (regex)') };
+    const two = own.type === 'findReplace' || own.type === 'regexReplace', CASES = { lower: L('hepsi küçük harf', 'all lower case'), upper: L('HEPSİ BÜYÜK HARF', 'ALL UPPER CASE'), title: L('Her Kelime Büyük Harfle', 'Every Word Capitalized'), slug: L('sade-web-adi', 'plain-web-name') };
     const field = (k, ph) => el('input', { type: 'text', value: own[k], placeholder: ph, 'aria-label': ph, oninput: e => { own[k] = e.target.value; clear(); } });
     rule.hidden = recipe !== 'own';
-    rule.replaceChildren(el('select', { 'aria-label': L('Kural', 'Rule'), onchange: e => { own.type = e.target.value; clear(); rules(); } }, Object.entries(T).map(([v, t]) => el('option', { value: v, selected: v === own.type }, t))),
-      field('param1', own.type === 'findReplace' ? L('Aranan', 'Find') : own.type === 'changeExtension' ? 'jpg' : L('Metin', 'Text')), own.type === 'findReplace' ? field('param2', L('Yerine', 'Replace with')) : '');
+    rule.replaceChildren(el('select', { 'aria-label': L('Kural', 'Rule'), onchange: e => { Object.assign(own, { type: e.target.value, param1: e.target.value === 'changeCase' ? 'lower' : e.target.value === 'addDatePrefix' ? 'yyyy-MM-dd' : '', param2: '' }); clear(); rules(); } }, Object.entries(T).map(([v, t]) => el('option', { value: v, selected: v === own.type }, t))),
+      own.type === 'changeCase' ? el('select', { 'aria-label': L('Biçim', 'Style'), onchange: e => { own.param1 = e.target.value; clear(); } }, Object.entries(CASES).map(([v, t]) => el('option', { value: v, selected: v === own.param1 }, t)))
+        : own.type === 'addDatePrefix' ? el('p.q', L('Örnek: 2026-12-22_foto.jpg. Fotoğraflarda çekim tarihi kullanılır.', 'Example: 2026-12-22_photo.jpg. Photos use the date taken.'))
+          : field('param1', two ? L('Aranan', 'Find') : own.type === 'changeExtension' ? 'jpg' : L('Metin', 'Text')), two ? field('param2', L('Yerine', 'Replace with')) : '');
   }
   async function preview() {
     if (!folder.trim()) { path.focus(); return toast(L('Önce bir klasör seç.', 'Choose a folder first.')); }

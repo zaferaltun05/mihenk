@@ -8,7 +8,7 @@ namespace Mihenk.App;
 
 internal static class Program
 {
-    /// <summary>Public source repository; empty until the project is published (the UI hides the link then).</summary>
+    /// <summary>Public source repository.</summary>
     public const string RepositoryUrl = "https://github.com/zaferaltun05/mihenk";
 
     [STAThread]

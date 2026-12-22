@@ -23,6 +23,7 @@ header{display:flex;min-width:0;border-bottom:1px solid var(--line)}
 .tools button:focus-visible{outline:1px solid var(--brass)}
 .tools button:disabled{opacity:.45;background:none}
 .tools .ic{color:var(--ink2);font-size:14px}
+.tools.tight .ic+.tl{display:none}.tools.tight button{padding:0 8px}.tools.tight hr{margin:0 3px}
 .tools hr{width:1px;height:18px;border:0;background:var(--line);margin:0 6px;flex:none}
 .win{display:flex;flex:none;app-region:no-drag}
 .win button{all:unset;width:46px;display:grid;place-items:center;font:10px "Segoe Fluent Icons","Segoe MDL2 Assets"}
@@ -54,6 +55,9 @@ main{min-width:0;min-height:0;overflow:hidden}
 .logs .li{grid-template-columns:18px 118px minmax(0,1fr);gap:8px;height:30px}
 .plan .li{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:16px;height:32px}
 .types .li{grid-template-columns:minmax(80px,150px) 78px minmax(0,420px);gap:12px;height:34px}
+.lan .li{grid-template-columns:32px minmax(0,1.2fr) minmax(0,1fr) 104px 68px;gap:0 10px}
+.back .li{grid-template-columns:minmax(0,1.3fr) 124px minmax(0,1fr) 72px;gap:12px;height:34px}
+.back .li>:last-child{text-align:right}
 .sup .li{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 46px 36px;gap:12px}
 .errs .li{grid-template-columns:32px minmax(0,1fr) 64px 112px;gap:0 8px}
 .prog{height:4px;border-radius:2px;background:var(--line);overflow:hidden}.prog i{display:block;height:100%;width:0;background:var(--brass)}
@@ -125,7 +129,7 @@ dialog h1{font:600 17px/1.3 "Segoe UI Variable Display","Segoe UI",sans-serif;ma
 dialog pre{background:var(--pane);border:1px solid var(--line);border-radius:4px;padding:10px 12px;margin-top:12px;max-height:40vh;overflow:auto}
 dialog input{margin-top:12px}
 dialog .foot{display:flex;justify-content:flex-end;background:none;padding:18px 0 0}
-#toast{position:fixed;right:18px;bottom:18px;max-width:420px;background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:4px;visibility:hidden;overflow-wrap:anywhere}
+#toast{position:fixed;right:18px;bottom:62px;max-width:420px;background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:4px;visibility:hidden;overflow-wrap:anywhere}
 #toast.on{visibility:visible}
 
 @media (max-width:900px){

@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.0] - 2026-12-22
+First public release. LanRadar, PortFinder and BackupCheck are now part of Mihenk.
+- Internet, Devices: name, maker, type and address of every device on the local network; new ones are marked and you can name them.
+- Internet, Ports: which program waits on which port, whether the network can reach it, and a button to close that program.
+- Files, Backup check: finds files that are missing, outdated or damaged in a backup.
+- The organizer can change letter case, add the date and replace by pattern. A rename that only changes letter case works, and plain names keep Turkish letters as their base letters.
+- The log reader follows a file while it is written.
+- Toolbar commands shrink to icons when the window is narrow, and messages no longer cover the buttons.
+
 ## [0.2.0] - 2026-12-22
 - Startup manager: Run keys and Startup folders with publisher, state and a switch. It stores the state like Task Manager and never removes an entry. Only programs that are on count toward the finding.
 - Windows updates: failed installs that no later install settled are listed, with the reason when the app was open. The text says that new updates were not looked for.

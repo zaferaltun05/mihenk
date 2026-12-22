@@ -178,9 +178,14 @@ public sealed class StreamingLogIndex
         var fi = new FileInfo(_filePath);
         if (!fi.Exists || fi.Length <= LastIndexedByteOffset) return appended;
 
-        using var fs = new FileStream(_filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 16384);
+        // Only whole lines are taken: the program may still be writing the last one.
+        using var fs = new FileStream(_filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 16384);
         fs.Seek(LastIndexedByteOffset, SeekOrigin.Begin);
-        using var reader = new StreamReader(fs, Encoding.UTF8, false, 16384);
+        var block = new byte[Math.Min(fi.Length - LastIndexedByteOffset, 4 << 20)];
+        int read = fs.ReadAtLeast(block, block.Length, false), end = block.AsSpan(0, read).LastIndexOf((byte)'\n') + 1;
+        if (end == 0 && read == 4 << 20) end = read;
+        if (end == 0) return appended;
+        using var reader = new StringReader(Encoding.UTF8.GetString(block, 0, end));
         string? line;
         long ln = currentLineNumber;
         while ((line = reader.ReadLine()) is not null)
@@ -188,7 +193,7 @@ public sealed class StreamingLogIndex
             ln++;
             appended.Add(new LogLine(ln, DetectLevel(line), ExtractTimestamp(line), line));
         }
-        LastIndexedByteOffset = fs.Position;
+        LastIndexedByteOffset += end;
         return appended;
     }
 
