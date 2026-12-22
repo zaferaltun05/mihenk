@@ -1,13 +1,12 @@
 using System.Text;
 using System.Text.Json;
 using Toolbox.Core.Firewall;
-using Toolbox.Core.Mail;
 using Toolbox.Core.Redaction;
 using WinDoctor.Core.Repair;
 
 namespace Mihenk.App;
 
-/// <summary>Mail, firewall and covering personal data.</summary>
+/// <summary>Firewall and covering personal data.</summary>
 internal sealed partial class ModuleBridge
 {
     private IReadOnlyList<FirewallRule> _rules = [];
@@ -17,10 +16,6 @@ internal sealed partial class ModuleBridge
     private async Task<object?> InvokeToolAsync(string method, JsonElement p) => method switch
     {
         "dialog.open" => await PickFilesAsync(Str(p, "kind") ?? "", Flag(p, "many")),
-
-        "mail.read" => ReadMail(p),
-        "mail.domain" => CheckDomain(p),
-        "mail.dmarc" => DmarcReports.Read(Texts(p, "paths")),
 
         "firewall.list" => _rules = FirewallRules.Read(),
         "firewall.off" => FirewallRules.SwitchedOff(),
@@ -48,7 +43,6 @@ internal sealed partial class ModuleBridge
             Multiselect = many,
             Filter = kind switch
             {
-                "mail" => "E-mail (*.eml;*.msg;*.txt)|*.eml;*.msg;*.txt", "dmarc" => "DMARC (*.xml;*.gz;*.zip)|*.xml;*.gz;*.zip",
                 "program" => "*.exe|*.exe",
                 "page" => "PDF, JPG, PNG|*.pdf;*.jpg;*.jpeg;*.png;*.bmp;*.tif;*.tiff", "office" => "Word, Excel, PowerPoint|*.docx;*.xlsx;*.pptx;*.docm;*.xlsm;*.pptm", _ => throw new ArgumentException(kind),
             },
@@ -58,30 +52,6 @@ internal sealed partial class ModuleBridge
 
     /// <summary>Asks Windows for permission for this one script. See docs/ELEVATION.md.</summary>
     private static async Task<object> ElevatedAsync(string id, string script) => await RepairRunner.RunScriptAsync(id, script).ConfigureAwait(false);
-
-    // ---- mail ----------------------------------------------------------------------------------
-
-    private static object? ReadMail(JsonElement p)
-    {
-        if (Str(p, "path") is not { } path) return MailAnalyzer.Analyze(Str(p, "text") ?? "");
-        using var file = File.OpenRead(path);
-        if (file.Length > 200 << 20) throw new InvalidDataException("The file is too large.");
-        Span<byte> head = stackalloc byte[8];
-        file.ReadAtLeast(head, 8, false);
-        file.Position = 0;
-        if (OutlookMessage.Is(head))
-        {
-            var all = new byte[file.Length];
-            file.ReadExactly(all);
-            return OutlookMessage.ReadHeaders(all) is { } text ? MailAnalyzer.Analyze(text) : null;
-        }
-        using var reader = new StreamReader(file);
-        var start = new char[MailHeaders.MaxChars];
-        return MailAnalyzer.Analyze(new string(start, 0, reader.ReadBlock(start)));
-    }
-
-    private static object CheckDomain(JsonElement p) =>
-        DomainCheck.Run(DomainCheck.Normalize(Str(p, "domain") ?? "") ?? throw new ArgumentException(Str(p, "domain")), Str(p, "selector")?.Trim() is { Length: > 0 } s && s.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_') ? s : null, new WindowsDns());
 
     // ---- firewall ------------------------------------------------------------------------------
 

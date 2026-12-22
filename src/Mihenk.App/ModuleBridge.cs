@@ -76,7 +76,7 @@ internal sealed partial class ModuleBridge
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
             var method = Str(root, "method") ?? "";
-            if (method.Split('.')[0] is not ("dialog" or "health" or "battery" or "net" or "disk" or "files" or "kit" or "log" or "lan" or "port" or "mail" or "firewall" or "cover")) return false;
+            if (method.Split('.')[0] is not ("dialog" or "health" or "battery" or "net" or "disk" or "files" or "kit" or "log" or "lan" or "port" or "firewall" or "cover")) return false;
             id = Str(root, "id");
             var p = root.TryGetProperty("params", out var pp) ? pp : default;
             var result = await InvokeAsync(method, p).ConfigureAwait(false);

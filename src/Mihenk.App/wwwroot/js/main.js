@@ -9,7 +9,7 @@ import * as support from './support.js';
 import * as settings from './settings.js';
 
 const PAGES = { checks, internet, network, security, disk, organize, support, settings };
-const NAV = () => [['checks', '\uE9D5', L('Kontroller', 'Checks')], ['internet', '\uE774', L('İnternet', 'Internet')], ['network', '\uEC27', L('Ağ', 'Network')], ['security', '\uEA18', L('Güvenlik', 'Security')], ['disk', '\uEDA2', 'Disk'], ['organize', '\uE8B7', L('Dosyalar', 'Files')], ['support', '\uE9CE', L('Destek', 'Support')], null, ['settings', '\uE713', L('Ayarlar', 'Settings')]];
+const NAV = () => [['checks', '\uE9D5', L('Kontroller', 'Checks')], ['internet', '\uE774', L('İnternet', 'Internet')], ['network', '\uEC27', L('Ağ', 'Network')], ['security', '\uEA18', L('Güvenlik duvarı', 'Firewall')], ['disk', '\uEDA2', 'Disk'], ['organize', '\uE8B7', L('Dosyalar', 'Files')], ['support', '\uE9CE', L('Destek', 'Support')], null, ['settings', '\uE713', L('Ayarlar', 'Settings')]];
 const $ = id => document.getElementById(id);
 let cleanup = null, turn = 0;
 /** Commands lose their words when the bar is too narrow for them; the icons keep a tooltip. */

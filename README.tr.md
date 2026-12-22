@@ -17,7 +17,7 @@ Adı, altının gerçek olup olmadığını gösteren mihenk taşından gelir.
 | Kontroller | Disk alanı ve sağlığı, geçici dosyalar, yüklenemeyen güncellemeler, sürücüler, başlangıç programları, hizmetler, hatalar ve pil tek listede, her biri için ne yapılacağıyla; başlangıç yönetimi; açıklamalı hatalar; ilerlemesi ve sonucu görünen beş onarım |
 | İnternet | Sürekli ölçüm, kesinti geçmişi, sağlayıcına gösterebileceğin PDF rapor |
 | Ağ | Adım adım ağ testi; ağındaki cihazlar adı, üreticisi ve türüyle, yeni gelenler işaretli; hangi portu hangi program kullanıyor |
-| Güvenlik | Bir iletinin göndereni doğrulanmış mı, hangi yoldan gelmiş (.eml, .msg ya da yapıştırılan başlık); alan adının SPF, DKIM ve DMARC kayıtları, DMARC raporları; Windows güvenlik duvarı kuralları ve bir programın internete çıkışını engelleme |
+| Güvenlik duvarı | Windows güvenlik duvarı kurallarında arama, kuralları açıp kapatma, programı silinmiş kuralları bulma, bir programın internete çıkışını engelleme |
 | Disk | Neyin yer kapladığını gösteren harita, büyük dosyalar, aynı dosyanın kopyaları, boyuta göre yüklü programlar |
 | Dosyalar | Dosyaları klasörlere ayırma ya da yeniden adlandırma; önizlemeli ve geri alınabilir. PDF veya resimdeki kişisel bilgileri kalıcı olarak karartma; Office dosyalarından yazar bilgisini silme |
 | Destek | Yardım isterken göndereceğin, kişisel bilgileri gizlenmiş destek paketi |
@@ -42,7 +42,7 @@ Türkçe ve İngilizce, açık ve koyu görünüm.
 - Program kaldırma, programın kendi kaldırıcısını açar. Mihenk program dosyası ya da kayıt defteri girdisi silmez.
 - Mihenk yönetici yetkisi olmadan çalışır. Yetkiyi yalnızca gereken işlem için ister, bkz. [docs/ELEVATION.md](docs/ELEVATION.md).
 - Kayıt defteri temizleyici, RAM hızlandırıcı ve sürücü güncelleyici bilerek yok.
-- Hesap ve kullanım takibi yok. Veriler `%LOCALAPPDATA%\Mihenk` içinde kalır. İnternet bölümü Ayarlar'daki hedeflere (başlangıçta Cloudflare, Google, Quad9 ve kendi DNS'in), ağ testi yazdığın siteye bağlanır; alan adı denetimi kendi DNS sunucuna sorar.
+- Hesap ve kullanım takibi yok. Veriler `%LOCALAPPDATA%\Mihenk` içinde kalır. İnternet bölümü Ayarlar'daki hedeflere (başlangıçta Cloudflare, Google, Quad9 ve kendi DNS'in), ağ testi yazdığın siteye bağlanır.
 
 ## Çalıştırma
 

@@ -113,9 +113,7 @@ svg text{font-size:11px;fill:var(--ink2)}
 .opt{display:grid;grid-template-columns:16px minmax(0,1fr);gap:1px 10px;align-items:center}
 .opt span:last-child{grid-column:2;color:var(--ink2)}
 
-/* pasted text and covered pages */
-textarea{font:12px/1.5 "Cascadia Mono",Consolas,monospace;color:inherit;background:var(--btn);border:1px solid var(--btnline);border-radius:4px;padding:9px 11px;resize:none;height:min(34vh,240px);width:100%;user-select:text;cursor:text}
-textarea.short{font:inherit;height:64px}
+/* covered pages */
 .start{display:grid;gap:14px;align-content:start;max-width:680px;padding:26px}
 .start h1{font:600 19px/1.3 "Segoe UI Variable Display","Segoe UI",sans-serif}
 .desk{flex:1;min-height:0;overflow:auto;padding:18px;display:grid;justify-items:center;align-items:start}

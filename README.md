@@ -17,7 +17,7 @@ One Windows program that checks your internet, PC health, disk and files, and pr
 | Checks | Disk space and health, temporary files, failed updates, drivers, startup, services, errors and battery in one list, with what to do about each; a startup manager; errors explained; five repairs with progress and result |
 | Internet | Continuous measuring, outage history, a PDF report for your provider |
 | Network | A step-by-step network test; the devices on your network with name, maker and type, new ones marked; which program uses which port |
-| Security | Whether the sender of a message is confirmed and which way it took (.eml, .msg or pasted header), SPF, DKIM and DMARC of a domain, DMARC reports; the rules of the Windows firewall, and blocking a program from the internet |
+| Firewall | Search the rules of the Windows firewall, turn them on or off, find rules of programs that are gone, block a program from the internet |
 | Disk | A map of what takes up space, largest files, copies of the same file, installed programs by size |
 | Files | Sort files into folders or rename them, with preview and undo; cover personal data in a PDF or picture for good; remove the author details of Office files |
 | Support | A support bundle to send when you ask for help, with personal details masked |
@@ -42,7 +42,7 @@ Turkish and English, light and dark.
 - Uninstalling opens the program's own uninstaller. Mihenk removes no program files or registry entries itself.
 - Mihenk runs without administrator rights. It asks for them only for the action that needs them, see [docs/ELEVATION.md](docs/ELEVATION.md).
 - There is no registry cleaner, RAM booster or driver updater, on purpose.
-- No account, no telemetry. Data stays in `%LOCALAPPDATA%\Mihenk`. The internet section contacts the targets listed in Settings (Cloudflare, Google, Quad9 and your DNS by default); the network test contacts the site you enter, and the domain check asks your DNS server.
+- No account, no telemetry. Data stays in `%LOCALAPPDATA%\Mihenk`. The internet section contacts the targets listed in Settings (Cloudflare, Google, Quad9 and your DNS by default); the network test contacts the site you enter.
 
 ## Run
 

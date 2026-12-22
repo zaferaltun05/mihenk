@@ -1,9 +1,7 @@
-// Mail and the rules of the Windows firewall.
+// The rules of the Windows firewall.
 import { L, btn, call, cmd, confirm, el, facts, foot, icon, num, split, toast, toggle } from './core.js';
-import { mail } from './mail.js';
 
-export const views = () => [['mail', L('E-posta', 'Mail')], ['rules', L('Güvenlik duvarı', 'Firewall')]];
-export const mount = (root, view, tools) => ({ mail, rules })[view](root, tools);
+export const views = () => [];
 
 /** Says how a change that needed permission went. Returns true when Windows took it. */
 function outcome(r, done) {
@@ -13,7 +11,7 @@ function outcome(r, done) {
 }
 
 let find = '', only = 'all';
-async function rules(root, tools) {
+export async function mount(root, view, tools) {
   let all = [], off = [];
   const warning = el('div.strip', { hidden: true });
   const q = el('input', { type: 'text', value: find, placeholder: L('Program, kural veya port ara', 'Search program, rule or port'), 'aria-label': L('Ara', 'Search'), spellcheck: false, oninput: () => { find = q.value; show(0); } });

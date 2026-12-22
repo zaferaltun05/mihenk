@@ -1,11 +1,10 @@
 # Changelog
 
 ## [0.4.0] - 2026-12-22
-Fewer screens that matter more: 19 instead of a growing list, and two new sections, Network (moved out of Internet) and Security.
+Fewer screens that matter more: 18 instead of a growing list, and two new sections, Network (moved out of Internet) and Firewall.
 
 New
-- Security, Mail: reads the header of an .eml or .msg file or pasted text and says whether the sender is confirmed, what looks odd and where the message waited. Checks SPF, DKIM and DMARC of a domain and adds up DMARC reports.
-- Security, Firewall: search the rules, turn them on or off, find rules of programs that are gone, block a program. Warns when Windows Firewall is off.
+- Firewall: search the rules, turn them on or off, find rules of programs that are gone, block a program. Warns when Windows Firewall is off.
 - Files, Cover a document: covers parts of a PDF or picture and writes a copy without text layer or details. Windows text recognition suggests mail addresses, IBANs, card, ID and phone numbers. Removes the author details of Office files.
 
 Better
