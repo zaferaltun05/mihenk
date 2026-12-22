@@ -81,7 +81,7 @@ let repair = null, redraw = null;
 on('health.repair', p => { if (repair?.id === p.id && !repair.result) { repair.percent = p.percent; redraw?.(); } });
 
 async function fix(f) {
-  const clean = f.id === 'clean-temp', name = SHORT()[f.id], ask = f.requiresAdmin ? L(' Windows izin ister. İzin penceresinde Windows PowerShell yazar, komutu o çalıştırır.', ' Windows asks for permission. The prompt names Windows PowerShell, which runs the command.') : '';
+  const clean = f.id === 'clean-temp', name = SHORT()[f.id], ask = f.requiresAdmin ? L(' Yönetici yetkisiyle çalışır. Windows izin isterse pencerede Windows PowerShell yazar, komutu o çalıştırır.', ' It runs as administrator. If Windows asks for permission, the prompt names Windows PowerShell, which runs the command.') : '';
   const command = clean ? L('%TEMP% klasöründeki 24 saatten eski dosyalar kalıcı olarak silinir', 'Files older than 24 hours in %TEMP% are deleted permanently') : f.commandPreview;
   if (!await confirm({ title: name, text: clean ? L('Bu dosyalar Geri Dönüşüm Kutusu\'na gitmez. Kullanımda olanlar atlanır.', 'These files do not go to the Recycle Bin. Files in use are skipped.') : L(f.rollbackNoteTr, f.rollbackNoteEn) + ask, command, action: clean ? L('Temizle', 'Clean') : L('Çalıştır', 'Run') })) return;
   if (f.requiresAdmin) {
@@ -123,7 +123,7 @@ function repairState(f) {
 function repairs() {
   const list = split({
     label: L('Onarımlar', 'Repairs'), items: state.health.report.availableFixes,
-    row: f => [icon({ 'clean-temp': '\uE74D', 'flush-dns': '\uE774', 'restore-point': '\uE81C' }[f.id] ?? '\uE90F'), el('span', SHORT()[f.id]), el('span.q', f.requiresAdmin ? L('İzin ister', 'Asks for permission') : '')],
+    row: f => [icon({ 'clean-temp': '\uE74D', 'flush-dns': '\uE774', 'restore-point': '\uE81C' }[f.id] ?? '\uE90F'), el('span', SHORT()[f.id]), el('span.q', f.requiresAdmin ? L('Yönetici yetkisi', 'Administrator') : '')],
     detail: f => {
       const run = pri(L('Çalıştır', 'Run'), () => fix(f));
       run.disabled = f.requiresAdmin && repair && !repair.result;
@@ -155,7 +155,7 @@ async function startup(root) {
       return [el('span', i.name), el('span.q', i.publisher ?? L('Yayımcı bilinmiyor', 'Unknown publisher')), el('span.q', word(i)), s];
     },
     detail: i => !i ? [] : [el('h1', i.name), facts([[L('Yayımcı', 'Publisher'), i.publisher ?? L('Bilinmiyor', 'Unknown')], [L('Durum', 'State'), word(i)], [L('Kimin için', 'For'), where(i)]]), el('code', i.command),
-      i.machineWide && el('p.q', L('Bunu değiştirmek için Windows izin ister.', 'Windows asks for permission to change this one.')),
+      i.machineWide && el('p.q', L('Bunu değiştirmek yönetici yetkisi ister.', 'Changing this one needs administrator rights.')),
       el('p.q', L('Kapatmak programı silmez, yalnızca Windows ile birlikte açılmasını durdurur. Bazı Microsoft Store uygulamaları burada görünmez.', 'Turning one off does not remove the program, it only stops it from opening with Windows. Some Microsoft Store apps are not listed here.'))],
   });
   root.replaceChildren(list.el);

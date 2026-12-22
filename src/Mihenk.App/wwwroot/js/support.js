@@ -31,9 +31,9 @@ async function actions(root, tools) {
     row: a => { const i = icon('\uE756'); i.classList.add('none'); return [i, el('span', L(a.nameTr, a.nameEn)), el('span.q', L(a.descriptionTr, a.descriptionEn))]; },
     detail: a => { const name = L(a.nameTr, a.nameEn), desc = L(a.descriptionTr, a.descriptionEn); return [el('h1', name), el('p', desc), el('code', a.commandPreview), outputs[a.id] && el('h2', L('Çıktı', 'Output')), outputs[a.id] && el('pre', outputs[a.id]),
       foot(pri(L('Çalıştır', 'Run'), async () => {
-        if (!await confirm({ title: name, text: L('Çıktısı destek paketine de eklenir.', 'Its output is added to the support bundle too.'), command: a.commandPreview, action: L('Çalıştır', 'Run') })) return;
+        if (!await confirm({ title: name, text: a.requiresAdmin ? L('Bu işlem Windows ayarını değiştirir ve yönetici yetkisiyle çalışır. Windows ayrıca sormayabilir. Tamamlanması için bilgisayarı yeniden başlatman gerekir.', 'This changes a Windows setting and runs as administrator. Windows may not ask again. Restart the computer to finish it.') : L('Çıktısı destek paketine de eklenir.', 'Its output is added to the support bundle too.'), command: a.commandPreview, action: L('Çalıştır', 'Run') })) return;
         const x = await call('kit.action', { ...mask, actionId: a.id });
-        outputs[a.id] = x.output || L('Çıktı yok.', 'No output.');
+        outputs[a.id] = x.output || (a.requiresAdmin && x.ok ? L('Tamamlandı. Bilgisayarı yeniden başlat.', 'Done. Restart the computer.') : L('Çıktı yok.', 'No output.'));
         if (!x.ok) toast(L('Komut hata bildirdi, çıktıya bak.', 'The command reported an error. See the output.'));
         list.pick(list.index);
       }))]; },

@@ -110,7 +110,7 @@ public static class CertificateCheck
         }
         catch (Exception) when (found is not null) { } // the certificate arrived before the server ended the connection
         catch (OperationCanceledException) when (!cancel.IsCancellationRequested) { return Unreachable("timeout"); }
-        catch (Exception e) when (e is SocketException or IOException or AuthenticationException) { return Unreachable(e is AuthenticationException ? "noTls" : e.Message); }
+        catch (Exception e) when (e is SocketException or IOException or AuthenticationException) { return Unreachable(e switch { AuthenticationException => "noTls", IOException => "closed", _ => e.Message }); }
         return found ?? Unreachable("noTls");
 
         CertificateInfo Unreachable(string why) => new($"server|{place}", "server", place, place, "", [], default, default, 0, "", "", false, ["unreachable"], why);

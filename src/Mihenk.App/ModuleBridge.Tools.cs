@@ -46,7 +46,7 @@ internal sealed partial class ModuleBridge
         "plan.save" => SavePlan(p.GetProperty("networks").Deserialize<List<PlannedNetwork>>(Json) ?? []),
         "plan.split" => Subnet.Parse(Str(p, "cidr"))?.Split(p.GetProperty("prefix").GetInt32()).Select(s => s.ToString()).ToList() ?? [],
         "plan.export" => await SaveAsync("mihenk-ip-plani.csv", "CSV (*.csv)|*.csv", f => File.WriteAllText(f, PlanStore.ToCsv(_plans.Load()), new UTF8Encoding(true))),
-        "plan.import" => SavePlan([.. _plans.Load(), .. PlanStore.FromCsv(File.ReadAllText(Str(p, "path") ?? ""))]),
+        "plan.import" => SavePlan([.. _plans.Load().Concat(PlanStore.FromCsv(File.ReadAllText(Str(p, "path") ?? ""))).DistinctBy(n => JsonSerializer.Serialize(n with { Id = "", Gateway = n.Gateway ?? "", Note = n.Note ?? "" }, Json))]),
 
         "profile.load" => new { adapters = Adapters.Read(), profiles = _profiles.Load() },
         "profile.save" => _profiles.Save(p.GetProperty("profiles").Deserialize<List<NetworkProfile>>(Json) ?? []),

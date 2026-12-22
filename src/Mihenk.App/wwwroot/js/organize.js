@@ -54,7 +54,7 @@ async function past(root) {
   const list = split({
     label: L('Önceki işlemler', 'Earlier changes'), items: await call('files.history'), empty: L('Henüz bir düzenleme yapılmadı.', 'Nothing has been organized yet.'),
     row: j => { const i = icon(j.undone ? '\uE7A7' : '\uE8B7'); i.classList.add('none'); return [i, el('span.num', dateTime(j.executedAtUtc)), el('span.q', j.rootFolder)]; },
-    detail: j => !j ? [] : [el('h1', L(`${num(j.moves.length)} dosya`, `${num(j.moves.length)} files`)), el('p.q.sel', j.rootFolder), facts([[L('Tarih', 'Date'), dateTime(j.executedAtUtc)], [L('Durum', 'State'), j.undone ? L('Geri alındı', 'Undone') : L('Uygulandı', 'Applied')]]),
+    detail: j => !j ? [] : [el('h1', L(`${num(j.moves.length)} dosya`, `${num(j.moves.length)} files`)), el('p.q.sel', { style: 'overflow-wrap:anywhere' }, j.rootFolder), facts([[L('Tarih', 'Date'), dateTime(j.executedAtUtc)], [L('Durum', 'State'), j.undone ? L('Geri alındı', 'Undone') : L('Uygulandı', 'Applied')]]),
       !j.undone && foot(pri(L('Geri al', 'Undo'), async () => {
         const r = await call('files.undo', { batchId: j.batchId });
         toast(r.undone ? L('Dosyalar eski yerine döndü.', 'The files are back where they were.') : L(`Bir kısmı geri alınamadı: ${r.errors.join(' ')}`, `Some could not be undone: ${r.errors.join(' ')}`));

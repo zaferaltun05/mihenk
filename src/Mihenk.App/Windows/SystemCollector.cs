@@ -89,7 +89,7 @@ public static class SystemCollector
             {
                 using var p = Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = true, Verb = "runas" });
                 p?.WaitForExit(10000);
-                return new ActionRunResult(actionId, p?.ExitCode == 0, p?.ExitCode ?? -1, $"Executed elevated: {exe} {args}");
+                return new ActionRunResult(actionId, p?.ExitCode == 0, p?.ExitCode ?? -1, "");
             }
             catch (Exception ex)
             {

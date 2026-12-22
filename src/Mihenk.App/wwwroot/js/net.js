@@ -42,7 +42,7 @@ async function settings(root, tools) {
       foot(a && !a.several && pri(L('Uygula', 'Apply'), async () => {
         const { problem, commands } = await call('profile.check', { adapter: a.index, settings: s });
         wrong.textContent = PROBLEM[problem] ?? '';
-        if (problem || !await confirm({ title: L(`${a.name} için uygulansın mı?`, `Apply to ${a.name}?`), text: L('Bağlantı birkaç saniye kesilir. Windows izin isteyecek.', 'The connection drops for a few seconds. Windows will ask for permission.'), command: commands.join('\n'), action: L('Uygula', 'Apply') })) return;
+        if (problem || !await confirm({ title: L(`${a.name} için uygulansın mı?`, `Apply to ${a.name}?`), text: L('Bağlantı birkaç saniye kesilir. Yönetici yetkisiyle yapılır, Windows izin isteyebilir.', 'The connection drops for a few seconds. It runs as administrator and Windows may ask for permission.'), command: commands.join('\n'), action: L('Uygula', 'Apply') })) return;
         const r = await call('profile.apply', { adapter: a.index, settings: s, guard });
         if (r.outcome === 'skipped') toast(L('Yeni ayarla modem yanıt vermedi, eski ayar geri yüklendi.', 'The router did not answer with the new settings, so the earlier ones are back.'));
         else outcome(r, L(`${p.name} uygulandı.`, `${p.name} is applied.`));

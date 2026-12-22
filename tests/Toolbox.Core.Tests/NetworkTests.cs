@@ -13,6 +13,18 @@ namespace Toolbox.Core.Tests;
 
 public class NetworkTests
 {
+    [Fact]
+    public async Task A_server_that_hangs_up_is_reported_in_plain_words()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var server = Task.Run(async () => { using var t = await listener.AcceptTcpClientAsync(); await t.GetStream().ReadExactlyAsync(new byte[16]); t.LingerState = new LingerOption(true, 0); });
+        var seen = await CertificateCheck.ServerAsync("127.0.0.1", ((IPEndPoint)listener.LocalEndpoint).Port, DateTime.UtcNow, default);
+        await server;
+        Assert.Equal(["unreachable"], seen.Problems);
+        Assert.Equal("closed", seen.Error);
+    }
+
     private static readonly DateTime Now = DateTime.Now;
 
     private static X509Certificate2 Make(int bits = 2048, int days = 100, string name = "localhost")

@@ -42,7 +42,9 @@ internal static class Probe
     {
         try
         {
-            string name = (await Dns.GetHostEntryAsync(address.ToString(), AddressFamily.InterNetwork, ct).WaitAsync(TimeSpan.FromSeconds(3), ct)).HostName;
+            var lookup = Dns.GetHostEntryAsync(address.ToString(), AddressFamily.InterNetwork, ct);
+            _ = lookup.ContinueWith(t => t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default); // may fail after the wait below has ended
+            string name = (await lookup.WaitAsync(TimeSpan.FromSeconds(3), ct)).HostName;
             return IPAddress.TryParse(name, out _) ? null : NameParser.HostOnly(name);
         }
         catch (Exception e) when (e is SocketException or TimeoutException or OperationCanceledException) { return null; }
