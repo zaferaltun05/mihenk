@@ -7,7 +7,7 @@ public class FirewallTests
 {
     private static string Run(string script)
     {
-        using var p = Process.Start(new ProcessStartInfo("powershell.exe") { ArgumentList = { "-NoProfile", "-NonInteractive", "-Command", script }, RedirectStandardOutput = true, CreateNoWindow = true })!;
+        using var p = Process.Start(new ProcessStartInfo("powershell.exe") { ArgumentList = { "-NoProfile", "-NonInteractive", "-Command", script }, RedirectStandardOutput = true, StandardOutputEncoding = System.Text.Encoding.UTF8, CreateNoWindow = true })!;
         var text = p.StandardOutput.ReadToEnd();
         p.WaitForExit();
         return text.Trim();
@@ -43,7 +43,7 @@ public class FirewallTests
         File.WriteAllText(odd, "");
         var script = FirewallScript.Block(odd);
         Assert.DoesNotContain("calc", script);
-        Assert.Equal(odd, Run("[Console]::OutputEncoding = [Text.Encoding]::UTF8\n" + script.Split('\n')[0] + "\n$p").Replace("â€™", "\u2019").Replace("ÔÇÖ", "\u2019"));
+        Assert.Equal(odd, Run("[Console]::OutputEncoding = [Text.Encoding]::UTF8\n" + script.Split('\n')[0] + "\n$p").TrimStart('\uFEFF'));
         Assert.Throws<ArgumentException>(() => FirewallScript.Block(Path.Combine(Environment.SystemDirectory, "svchost.exe")));
     }
 }

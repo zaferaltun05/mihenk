@@ -6,6 +6,8 @@ One Windows program that checks your internet, PC health, disk and files, and pr
 
 **[Download the latest release](https://github.com/zaferaltun05/mihenk/releases/latest)** for Windows 10 or 11, no installation.
 
+> **Mihenk is still in development.** If something does not work, please [write to me on GitHub](https://github.com/zaferaltun05/mihenk/issues/new) and say what you did and what you saw.
+
 ![Checks](docs/screenshots/checks-dark.png)
 
 *Mihenk* is Turkish for touchstone, the stone that shows whether gold is real.

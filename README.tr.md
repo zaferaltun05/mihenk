@@ -6,6 +6,8 @@
 
 **[Son sürümü indir](https://github.com/zaferaltun05/mihenk/releases/latest)**, Windows 10 veya 11 için, kurulum gerekmez.
 
+> **Mihenk hâlâ geliştirme aşamasında.** Bir sorun yaşarsan [GitHub üzerinden bana yaz](https://github.com/zaferaltun05/mihenk/issues/new); ne yaptığını ve ekranda ne gördüğünü anlatman yeterli.
+
 ![Kontroller](docs/screenshots/checks-dark.png)
 
 Adı, altının gerçek olup olmadığını gösteren mihenk taşından gelir.
