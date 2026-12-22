@@ -26,25 +26,29 @@ public static class OfficeCleaner
             using (var from = ZipFile.OpenRead(source))
             using (var to = ZipFile.Open(temp, ZipArchiveMode.Create))
             {
-                if (from.GetEntry(Types) is null) throw new InvalidDataException("This is not a Word, Excel or PowerPoint file.");
+                if (!from.Entries.Any(e => Same(e, Types))) throw new InvalidDataException("This is not a Word, Excel or PowerPoint file.");
                 // The file itself says where its properties are; the usual names are only a habit.
                 var properties = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "docProps/core.xml", "docProps/app.xml", "docProps/custom.xml" };
                 var pictures = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var names = from.Entries.Select(EntryName).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 foreach (var e in from.Entries.Where(e => Same(e, Relations)))
                     foreach (var r in Load(e).Elements().Where(r => (string?)r.Attribute("TargetMode") != "External"))
                     {
                         var type = (string?)r.Attribute("Type") ?? "";
-                        if (type.EndsWith("/core-properties", StringComparison.OrdinalIgnoreCase) || type.EndsWith("/extended-properties", StringComparison.OrdinalIgnoreCase) || type.EndsWith("/custom-properties", StringComparison.OrdinalIgnoreCase)) properties.Add(PartName(r.Attribute("Target")));
-                        else if (IsThumbnail(r)) pictures.Add(PartName(r.Attribute("Target")));
+                        var property = type.EndsWith("/core-properties", StringComparison.OrdinalIgnoreCase) || type.EndsWith("/extended-properties", StringComparison.OrdinalIgnoreCase) || type.EndsWith("/custom-properties", StringComparison.OrdinalIgnoreCase);
+                        if (!property && !IsThumbnail(r)) continue;
+                        var name = PartName(r.Attribute("Target"));
+                        if (!names.Contains(name)) left.Add("unchecked"); // never call a file clean when its details were not found
+                        (property ? properties : pictures).Add(name);
                     }
 
                 foreach (var e in from.Entries)
                 {
-                    if (pictures.Contains(e.FullName)) continue;
+                    if (pictures.Contains(EntryName(e))) continue;
                     var copy = to.CreateEntry(e.FullName);
                     copy.LastWriteTime = new DateTimeOffset(1980, 1, 1, 0, 0, 0, TimeSpan.Zero);
                     using var output = copy.Open();
-                    if (properties.Contains(e.FullName))
+                    if (properties.Contains(EntryName(e)))
                     {
                         // Emptied, not left out: other parts of the file point to these.
                         var root = Load(e);
@@ -73,14 +77,15 @@ public static class OfficeCleaner
 
     private static void Remaining(ZipArchiveEntry e, SortedSet<string> left)
     {
-        bool Has(string part) => e.FullName.Contains(part, StringComparison.OrdinalIgnoreCase);
+        var name = EntryName(e);
+        bool Has(string part) => name.Contains(part, StringComparison.OrdinalIgnoreCase);
         if (Has("comment")) left.Add("comments");
         if (Has("/media/")) left.Add("pictures");
         if (Has("/embeddings/")) left.Add("embedded");
         if (Has("/people") || Has("/persons/")) left.Add("people");
         if (Has("/revisions/")) left.Add("changes");
         if (Has("thumbnail")) left.Add("preview");
-        if (left.Contains("changes") || Has("comment") || !e.FullName.StartsWith("word/", StringComparison.OrdinalIgnoreCase) || !e.FullName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)) return;
+        if (left.Contains("changes") || Has("comment") || !name.StartsWith("word/", StringComparison.OrdinalIgnoreCase) || !name.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)) return;
         // Changes can also be in headers, footers and notes.
         using var input = e.Open();
         using var reader = Reader(input);
@@ -88,8 +93,11 @@ public static class OfficeCleaner
             if (reader.NodeType == XmlNodeType.Element && (Changes.Contains(reader.LocalName) || reader.LocalName.EndsWith("PrChange", StringComparison.Ordinal))) { left.Add("changes"); return; }
     }
 
-    private static bool Same(ZipArchiveEntry e, string name) => e.FullName.Equals(name, StringComparison.OrdinalIgnoreCase);
+    private static bool Same(ZipArchiveEntry e, string name) => EntryName(e).Equals(name, StringComparison.OrdinalIgnoreCase);
     private static bool IsThumbnail(XElement r) => ((string?)r.Attribute("Type"))?.EndsWith("/thumbnail", StringComparison.OrdinalIgnoreCase) == true;
+
+    /// <summary>Written the same way as <see cref="PartName"/>, so that both can be compared.</summary>
+    private static string EntryName(ZipArchiveEntry e) => Uri.UnescapeDataString(e.FullName.Replace('\\', '/')).TrimStart('/');
 
     /// <summary>"/docProps/core.xml", "docProps/core.xml" and "./docProps/core.xml" all name the same part.</summary>
     private static string PartName(XAttribute? target) => Uri.UnescapeDataString(new Uri(new Uri("http://x/"), target?.Value ?? "").AbsolutePath).TrimStart('/');

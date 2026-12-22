@@ -101,4 +101,23 @@ public class DocumentTests
         Assert.Contains("word/document.xml", Read("_rels/.rels"));
         Assert.DoesNotContain("Ali", Read("meta/kim.xml") + Read("DOCPROPS/APP.XML"));
     }
+
+    [Theory]
+    [InlineData("meta/k%C4%B1m%20a.xml", "meta/k%C4%B1m%20a.xml", true)]
+    [InlineData("meta/k\u0131m a.xml", "/meta/k%C4%B1m%20a.xml", true)]
+    [InlineData("meta\\a.xml", "meta/a.xml", true)]
+    [InlineData("meta/a.xml", "meta/other.xml", false)]
+    public void Compares_part_names_however_they_are_written(string entry, string target, bool found)
+    {
+        using var dir = new TempDir();
+        using (var zip = ZipFile.Open(dir["a.docx"], ZipArchiveMode.Create))
+            foreach (var (name, text) in new[] { ("[Content_Types].xml", "<Types/>"), ("_rels/.rels", $"<R><Relationship Type=\"x/core-properties\" Target=\"{target}\"/></R>"), (entry, "<c><creator>Ali Veli</creator></c>") })
+                using (var w = new StreamWriter(zip.CreateEntry(name).Open())) w.Write(text);
+        var r = OfficeCleaner.Clean(dir["a.docx"], dir["b.docx"]);
+        Assert.Equal(found ? ["creator: Ali Veli"] : [], r.Removed);
+        Assert.Equal(found ? [] : ["unchecked"], r.Left);
+        using var clean = ZipFile.OpenRead(dir["b.docx"]);
+        using var s = new StreamReader(clean.Entries[2].Open());
+        Assert.Equal(!found, s.ReadToEnd().Contains("Ali"));
+    }
 }
