@@ -259,7 +259,7 @@ internal sealed partial class ModuleBridge
 
     private async Task<DiagnosticReport> RunNetworkTestAsync(JsonElement p)
     {
-        if (!TargetValidator.TryNormalize(Str(p, "target") ?? "example.com", out var host, out var error)) throw new ArgumentException(error);
+        if (!TargetValidator.TryNormalize(Str(p, "target") ?? "google.com", out var host, out var error)) throw new ArgumentException(error);
         var quick = Flag(p, "quick");
         var cts = new CancellationTokenSource();
         Interlocked.Exchange(ref _netCts, cts)?.Cancel();

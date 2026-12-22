@@ -106,7 +106,7 @@ async function targets(root, tools) {
   return on('monitor.status', s => { state.status = s; if (!list.el.querySelector('.pane :focus')) refresh(); });
 }
 
-let last = null, target = 'example.com';
+let last = null, target = 'google.com';
 export function test(root, tools) {
   const MARK = { pass: ['\uE73E', 'none'], warn: ['\uE7BA', 'warn'], fail: ['\uE7BA', 'bad'], skipped: ['\uE711', 'none'], unknown: ['\uE9CE', 'none'] };
   const input = el('input', { type: 'text', value: target, 'aria-label': L('Site adresi', 'Site address'), spellcheck: false, oninput: e => { target = e.target.value; } });
